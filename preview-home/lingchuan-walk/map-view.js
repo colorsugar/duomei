@@ -547,16 +547,18 @@ export function createMapView({
 
     // 3b) 湖名纸签：避开立绘签和已落位的湖签，试几个纵向偏移，仍碰则不显
     const lakeBoxes = chosen.map((c) => ({ l: c.sx - c.w / 2, r: c.sx + c.w / 2, t: c.sy - 40, b: c.sy }));
+    // 立绘屏幕框也当障碍：湖签不压在独秀峰等立绘图面上
+    for (const s of standees) if (s.box) lakeBoxes.push({ l: s.box.sx - s.box.w * 0.4, r: s.box.sx + s.box.w * 0.4, t: s.box.sy - s.box.h * 0.4, b: s.box.sy + s.box.h * 0.4 });
     for (let i = 0; i < waterEls.length; i++) {
       const el = waterEls[i];
       if (!el.classList.contains('is-lake')) continue;
       const w = waters[i];
       if (!w || !w.visible || w.sx < 40 || w.sx > rightLimit - 40 || w.sy < 96 || w.sy > vh - 120) { el.style.opacity = '0'; continue; }
-      const bw = el.textContent.length * 14 + 22;
+      const bw = el.textContent.length * 12 + 20;
       let put = null;
-      for (const dy of [0, -26, 26, -52, 52]) {
-        const box = { l: w.sx - bw / 2, r: w.sx + bw / 2, t: w.sy + dy - 12, b: w.sy + dy + 12 };
-        if (!lakeBoxes.some((k) => box.l < k.r + 3 && box.r > k.l - 3 && box.t < k.b + 3 && box.b > k.t - 3)) { put = { box, dy }; break; }
+      for (const dy of [0, -22, 22, -44, 44]) {
+        const box = { l: w.sx - bw / 2, r: w.sx + bw / 2, t: w.sy + dy - 11, b: w.sy + dy + 11 };
+        if (!lakeBoxes.some((k) => box.l < k.r + 12 && box.r > k.l - 12 && box.t < k.b + 12 && box.b > k.t - 12)) { put = { box, dy }; break; }
       }
       if (!put) { el.style.opacity = '0'; continue; }
       lakeBoxes.push(put.box);
