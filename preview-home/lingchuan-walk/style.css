@@ -387,6 +387,41 @@ body[data-mode="depth"] .mode-pill-bg {
   color: #FAF6EE;
 }
 
+.night-btn {
+  appearance: none;
+  border: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--ui-bg);
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  display: none;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 0 0 1px var(--ui-border), var(--ui-shadow);
+  transition: background 0.3s ease, color 0.3s ease;
+}
+body[data-mode="map"] .night-btn {
+  display: grid;
+}
+.night-btn.active {
+  background: var(--accent);
+  color: #FAF6EE;
+}
+@media (max-width: 480px) {
+  .night-btn {
+    width: 28px;
+    height: 28px;
+  }
+}
+
 .stamp-pill {
   position: relative;
   display: inline-flex;
@@ -1351,4 +1386,14 @@ body[data-mode="depth"][data-depth-scene="paideng"] .card-close {
     top: auto;
     bottom: calc(max(10px, env(safe-area-inset-bottom)) + 128px);
   }
+}
+
+/* 夜晚：地图上的左上角品牌字改浅色 */
+body[data-night="1"][data-mode="map"] .brand-text h1,
+body[data-night="1"][data-mode="map"] .chapter-sub,
+body[data-night="1"][data-mode="map"] .dm-home-back strong,
+body[data-night="1"][data-mode="map"] .dm-home-back em,
+body[data-night="1"][data-mode="map"] .dm-hb-arrow {
+  color: #EFE6D2;
+  text-shadow: 0 1px 6px rgba(10, 14, 30, 0.6);
 }

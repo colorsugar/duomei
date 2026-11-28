@@ -487,7 +487,7 @@ export function createMapAtmosphere({
         .replace('#include <fog_fragment>', `#include <fog_fragment>\n${FRAG_FOG}`.replace(/__MW__/g, mapW.toFixed(1)).replace(/__MD__/g, mapD.toFixed(1)));
     };
     const prevKey = mat.customProgramCacheKey?.bind(mat);
-    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-atmo-v5`;
+    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-atmo-v6`;
     mat.needsUpdate = true;
   }
 
@@ -502,6 +502,35 @@ export function createMapAtmosphere({
     paper: new THREE.Color(PAPER),
     fogDensity: scene.fog.density,
   };
+  // 昼夜：手动开关，默认白天；night 在约 1.5 秒内从 0 走到 1（反之亦然）
+  const nightU = { value: 0 };
+  let nightTarget = 0;
+  let nightPrev = -1;
+  let standeeList = [];
+  const NIGHT_HAZE = new THREE.Color('#141C34');
+  const NIGHT_KEY = new THREE.Color('#8CA3E0');
+  const NIGHT_HEMI = new THREE.Color('#6A7DB8');
+  const nightHaze = new THREE.Color();
+  const setNight = (on) => {
+    nightTarget = on ? 1 : 0;
+    document.body.dataset.night = on ? '1' : '0';
+    const b = document.getElementById('night-btn');
+    if (b) {
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.classList.toggle('active', on);
+      b.textContent = on ? '夜' : '昼';
+    }
+  };
+  {
+    const b = document.getElementById('night-btn');
+    b?.addEventListener('click', () => setNight(nightTarget < 0.5));
+    if (new URLSearchParams(window.location.search).get('night') === '1') {
+      setNight(true);
+      nightU.value = 1;
+    } else {
+      setNight(false);
+    }
+  }
   const curHaze = base.paper.clone();
   const curLight = base.key.clone();
   const tmpCol = new THREE.Color();
@@ -620,6 +649,7 @@ export function createMapAtmosphere({
   }
 
   function buildDecor(standees) {
+    standeeList = standees;
     if (!buildDieCutTexture) return;
     const keys = ['cut-ginkgo-tall', 'cut-ginkgo', 'cut-ginkgo-leaning'];
     const mats = [];
@@ -784,17 +814,38 @@ export function createMapAtmosphere({
     tmpCol.copy(base.paper);
     if (dom) tmpCol.lerp(dom.hazeCol, domW);
     curHaze.lerp(tmpCol, k);
-    scene.fog.color.copy(curHaze);
-    if (scene.background?.isColor) scene.background.copy(curHaze);
-    tableMat.color.copy(curHaze);
-    scene.fog.density = lerp(base.fogDensity * 0.45, 0.0125, smoothstep(0.75, 3.6, zoom));
+    // 昼夜过渡（线性走 1.5 秒，再用 smoothstep 柔化）
+    const step = dt / 1.5;
+    nightU.value = nightU.value < nightTarget ? Math.min(nightTarget, nightU.value + step) : Math.max(nightTarget, nightU.value - step);
+    const nE = smoothstep(0, 1, nightU.value);
+    nightHaze.copy(curHaze).lerp(NIGHT_HAZE, nE * 0.96);
+    scene.fog.color.copy(nightHaze);
+    if (scene.background?.isColor) scene.background.copy(nightHaze);
+    tableMat.color.copy(nightHaze);
+    cloudMat.color.setScalar(1 - nE * 0.7);
+    if (nightU.value !== nightPrev) {
+      nightPrev = nightU.value;
+      // 立绘夜里微亮：自发光 = 自身贴图 × 一点点
+      for (const st of standeeList) {
+        const m = st.frontMat;
+        if (!m) continue;
+        if (nE > 0 && !m.emissiveMap) {
+          m.emissiveMap = m.map;
+          m.needsUpdate = true;
+        }
+        m.emissive.setScalar(0.3 * nE);
+      }
+    }
+    scene.fog.density = lerp(base.fogDensity * 0.45, 0.0125, smoothstep(0.75, 3.6, zoom)) * (1 + 0.35 * nE);
 
     tmpCol.copy(base.key);
     if (dom) tmpCol.lerp(dom.lightCol, domW * 0.85);
     curLight.lerp(tmpCol, k);
     keyLight.color.copy(curLight);
-    keyLight.intensity = base.keyI + (dom && dom.id === 'haiyang' ? 0.16 * domW : 0);
-    hemi.color.copy(base.hemi).lerp(curHaze, 0.35 * domW);
+    keyLight.color.lerp(NIGHT_KEY, nE);
+    keyLight.intensity = (base.keyI + (dom && dom.id === 'haiyang' ? 0.16 * domW : 0)) * (1 - 0.75 * nE);
+    hemi.color.copy(base.hemi).lerp(curHaze, 0.35 * domW).lerp(NIGHT_HEMI, nE);
+    hemi.intensity = base.hemiI * (1 - 0.55 * nE);
 
     // 3) 飘飞物：每境一种（银杏 / 桃瓣 / 雾凇雪 / 云絮 / 萤光 / 荷瓣 / 红叶 / 橘花 / 柳絮 / 灯火 / 火星 / 烟雨）
     fxTargetKind = dom && domW > 0.18 ? dom.fx : 'jade';
@@ -886,8 +937,9 @@ export function createMapAtmosphere({
     // 5) 屏幕氛围层
     if (overlay) {
       const a = dom ? domW : 0;
-      const ov = dom ? dom.overlay : '220, 232, 226';
-      const glow = dom ? dom.glow : '236, 244, 240';
+      const toNight = (rgb) => rgb.split(',').map((v, i) => Math.round(lerp(+v, [16, 24, 48][i], nE * 0.9))).join(', ');
+      const ov = toNight(dom ? dom.overlay : '220, 232, 226');
+      const glow = toNight(dom ? dom.glow : '236, 244, 240');
       const fxName = dom && domW > 0.18 ? dom.fx : 'jade';
       const alpha = dom ? a : 0.55 * zf;
       const tilt = smoothstep(1.6, 3.0, zoom);
@@ -903,5 +955,5 @@ export function createMapAtmosphere({
     }
   }
 
-  return { patchMaterial, buildDecor, update };
+  return { patchMaterial, buildDecor, update, nightU, setNight };
 }
