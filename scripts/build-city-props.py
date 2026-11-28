@@ -34,7 +34,7 @@ def in_street(lon, lat):
 # ---- 灵川四镇真实居民地：python3.13 build-city-props.py lc ----
 # 输入 ~/.gb/lc-osm/<镇>.g.json：Overpass
 #   (way["building"];way["landuse"="residential"];way["place"~"village|hamlet"];);out geom qt;  框约 8.9km 见方
-# 输出 map-props.json 的 "lc"：[lon, lat, n]，每 0.003°(~300m) 格：建筑数 + 居民地面形盖住的格子按 2 计
+# 输出 map-props.json 的 "lc"：[lon, lat, n]，每 0.0012°(~130m) 格：建筑数 + 居民地面形盖住的格子按 2 计
 # （OSM 里这几镇多数房子没画，居民地面形比单栋建筑更全；不编造，只取 OSM 里有的）
 LC_TOWNS = {
     "lingchuan": (110.3217, 25.4129),
@@ -42,7 +42,7 @@ LC_TOWNS = {
     "daxu": (110.4224, 25.1891),
     "jiangtou": (110.2657, 25.5348),
 }
-LC_CELL = 0.003
+LC_CELL = 0.0012
 
 
 def lc_main():
@@ -75,12 +75,16 @@ def lc_main():
                 xs = [p[0] for p in poly]; ys = [p[1] for p in poly]
                 kx0, kx1 = math.floor(min(xs) / LC_CELL), math.floor(max(xs) / LC_CELL)
                 ky0, ky1 = math.floor(min(ys) / LC_CELL), math.floor(max(ys) / LC_CELL)
+                hit = False
                 for kx in range(kx0, kx1 + 1):
                     for ky in range(ky0, ky1 + 1):
                         c = ((kx + .5) * LC_CELL, (ky + .5) * LC_CELL)
                         if inside(c, poly):
                             add(c[0], c[1], 2)
-    out = sorted([round(a[0] / a[2], 5), round(a[1] / a[2], 5), min(9, round(a[2]))] for a in cells.values())
+                            hit = True
+                if not hit:  # 小于一格的居民地面形：落在它自己的重心上
+                    add(sum(xs) / len(xs), sum(ys) / len(ys), 2)
+    out = sorted([round(a[0] / a[2], 4), round(a[1] / a[2], 4), min(9, round(a[2]))] for a in cells.values())
     data = json.load(open(OUT))
     data["lc"] = out
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
@@ -100,7 +104,7 @@ for e in json.load(open(CACHE / "osm-city-buildings.json"))["elements"]:
     k = (int((c["lon"] - BBOX[0]) / CELL), int((c["lat"] - BBOX[2]) / CELL))
     a = cells.setdefault(k, [0.0, 0.0, 0])
     a[0] += c["lon"]; a[1] += c["lat"]; a[2] += 1
-blocks = [[round(a[0] / a[2], 5), round(a[1] / a[2], 5), a[2]] for a in cells.values()]
+blocks = [[round(a[0] / a[2], 4), round(a[1] / a[2], 4), a[2]] for a in cells.values()]
 blocks.sort()
 
 water = []
