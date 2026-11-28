@@ -487,7 +487,7 @@ export function createMapAtmosphere({
         .replace('#include <fog_fragment>', `#include <fog_fragment>\n${FRAG_FOG}`.replace(/__MW__/g, mapW.toFixed(1)).replace(/__MD__/g, mapD.toFixed(1)));
     };
     const prevKey = mat.customProgramCacheKey?.bind(mat);
-    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-atmo-v8`;
+    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-atmo-v9`;
     mat.needsUpdate = true;
   }
 
@@ -861,12 +861,12 @@ export function createMapAtmosphere({
       }
     }
     // 立绘与走牌灯一带的暖光晕：每张立绘身后一团加色光，随夜色渐显
-    haloMat.opacity = 0.8 * nE;
+    haloMat.opacity = (isMobile ? 1.0 : 0.8) * nE;
     if (nE > 0.01) {
       for (const st of standeeList) {
         if (st._halo || !st.frontMesh || !st.scaleGroup) continue;
         const h = new THREE.Sprite(haloMat);
-        const sz = Math.max(st.baseW || 1, st.baseH || 1) * 1.7;
+        const sz = Math.max(st.baseW || 1, st.baseH || 1) * (isMobile ? 2.1 : 1.7);
         h.scale.set(sz, sz * 0.8, 1);
         h.position.set(0, (st.baseH || 1) * 0.3, -0.06);
         h.renderOrder = 2;
