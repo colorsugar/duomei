@@ -895,10 +895,16 @@ export function createInteractive3DMap({
     const w = lonLatToWorld(t.lon, t.lat);
     return { town: t, wx: w.x, wy: sampleElevation(w.x, w.z), wz: w.z };
   });
-  const waterWorlds = WATER_LABELS.map((w) => {
-    const p = lonLatToWorld(w.lon, w.lat);
-    return { ...w, wx: p.x, wy: sampleElevation(p.x, p.z) + 0.14, wz: p.z };
-  });
+  // 桂湖是斜向窄湖面（map-water.json 多边形内的弦中点），主锚点常被独秀峰立绘压住；备选锚点同在湖面内，供湖签避让时换位
+  const LAKE_ALTS = { 桂湖: [[110.2889, 25.2875], [110.2847, 25.2830], [110.2913, 25.2890], [110.2841, 25.2815], [110.2835, 25.2800], [110.2908, 25.2905], [110.2896, 25.2935]] };
+  const toWaterWorld = (lon, lat) => {
+    const p = lonLatToWorld(lon, lat);
+    return { wx: p.x, wy: sampleElevation(p.x, p.z) + 0.14, wz: p.z };
+  };
+  const waterWorlds = WATER_LABELS.map((w) => ({
+    ...w, ...toWaterWorld(w.lon, w.lat),
+    alts: (LAKE_ALTS[w.text] || []).map(([lo, la]) => toWaterWorld(lo, la)),
+  }));
 
   function syncAllHeightsToDem() {
     applyDemToPlaneGeo(terrainGeo, 0);
@@ -1926,6 +1932,10 @@ export function createInteractive3DMap({
         sy: (-projV.y * 0.5 + 0.5) * view.h,
         rot: w.rot || 0,
         visible: projV.z > 0.02 && projV.z < 1 && (z < 8 || w.text.endsWith('湖')), // 湖名近景也显示，其余水名仍只在远景
+        alts: w.alts.map((a) => {
+          projV.set(a.wx, a.wy, a.wz).project(camera);
+          return { sx: (projV.x * 0.5 + 0.5) * view.w, sy: (-projV.y * 0.5 + 0.5) * view.h, visible: projV.z > 0.02 && projV.z < 1 };
+        }),
       });
     }
 
