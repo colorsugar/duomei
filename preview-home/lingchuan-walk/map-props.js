@@ -631,6 +631,44 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
       }
     }
 
+    // 灵川四镇真实居民地（map-props.json 的 lc：OSM 建筑/居民地面形，每 ~300m 格一点，
+    // 权重 n 越大房越多）。按真实坐标补成片村房，避开立绘和区名标签，夜里沿用窗灯。
+    // 独立随机序列，不动已有树屋。房与树各自按小格限量，手机减半。
+    if (Array.isArray(data.lc)) {
+      const rlc = mulberry32(450330);
+      const mobLc = isMobile ? 0.5 : 1;
+      const occL = new Map();
+      const roomL = (x, z, t, cap) => {
+        const k = `${t}${Math.floor(x / 0.06)},${Math.floor(z / 0.06)}`;
+        const c = occL.get(k) || 0;
+        if (c >= cap) return false;
+        occL.set(k, c + 1);
+        return true;
+      };
+      for (const [lon, lat, n] of data.lc) {
+        const w = lonLatToWorld(lon, lat);
+        const realm = realmAt(w.x, w.z);
+        const hk = REALM_HOUSE[realm] || 'house';
+        const tb = REALM_TREES[realm] || REALM_TREES.lingtian;
+        // 每格 ~300m：权重 9 的中心镇一格铺到 6 间，稀格 2 间
+        const nh = Math.max(3, Math.round((2 + n * 0.7) * mobLc));
+        for (let k = 0; k < nh; k++) {
+          const x = w.x + (rlc() - 0.5) * 0.14;
+          const z = w.z + (rlc() - 0.5) * 0.11;
+          if (blocked(x, z, 0.6) || !roomL(x, z, 'h', 6)) continue;
+          push(hk, x, z, 0.44 + rlc() * 0.1, (rlc() - 0.5) * 0.6, rlc() < 0.5);
+        }
+        // 密集格旁一两棵村口树
+        const nt = n >= 5 ? Math.round(2 * mobLc) : rlc() < 0.4 ? 1 : 0;
+        for (let k = 0; k < nt; k++) {
+          const x = w.x + (rlc() - 0.5) * 0.2;
+          const z = w.z + (rlc() - 0.5) * 0.16;
+          if (blocked(x, z, 0.8) || !roomL(x, z, 't', 2)) continue;
+          push(pickKind(tb, rlc()), x, z, 0.32 + rlc() * 0.12, 0, rlc() < 0.5);
+        }
+      }
+    }
+
     if (data.city) {
       // 独立随机序列，不影响灵川等地已有树屋的位置
       const rc = mulberry32(450300);
