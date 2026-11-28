@@ -553,16 +553,21 @@ export function createMapView({
       const el = waterEls[i];
       if (!el.classList.contains('is-lake')) continue;
       const w = waters[i];
-      if (!w || !w.visible || w.sx < 40 || w.sx > rightLimit - 40 || w.sy < 96 || w.sy > vh - 120) { el.style.opacity = '0'; continue; }
+      if (!w) { el.style.opacity = '0'; continue; }
       const bw = el.textContent.length * 12 + 20;
       let put = null;
-      for (const dy of [0, -22, 22, -44, 44]) {
-        const box = { l: w.sx - bw / 2, r: w.sx + bw / 2, t: w.sy + dy - 11, b: w.sy + dy + 11 };
-        if (!lakeBoxes.some((k) => box.l < k.r + 12 && box.r > k.l - 12 && box.t < k.b + 12 && box.b > k.t - 12)) { put = { box, dy }; break; }
+      // 主锚点先试；被立绘/其他签占住时，换同一湖面内的备选锚点
+      for (const a of [w, ...(w.alts || [])]) {
+        if (!a.visible || a.sx < 40 || a.sx > rightLimit - 40 || a.sy < 96 || a.sy > vh - 120) continue;
+        for (const dy of [0, -22, 22, -44, 44]) {
+          const box = { l: a.sx - bw / 2, r: a.sx + bw / 2, t: a.sy + dy - 11, b: a.sy + dy + 11 };
+          if (!lakeBoxes.some((k) => box.l < k.r + 12 && box.r > k.l - 12 && box.t < k.b + 12 && box.b > k.t - 12)) { put = { box, dy, a }; break; }
+        }
+        if (put) break;
       }
       if (!put) { el.style.opacity = '0'; continue; }
       lakeBoxes.push(put.box);
-      el.style.transform = `translate3d(${w.sx.toFixed(1)}px, ${(w.sy + put.dy).toFixed(1)}px, 0) translate(-50%, -50%)`;
+      el.style.transform = `translate3d(${put.a.sx.toFixed(1)}px, ${(put.a.sy + put.dy).toFixed(1)}px, 0) translate(-50%, -50%)`;
       el.style.opacity = '1';
     }
 
