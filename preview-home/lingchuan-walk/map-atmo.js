@@ -487,7 +487,7 @@ export function createMapAtmosphere({
         .replace('#include <fog_fragment>', `#include <fog_fragment>\n${FRAG_FOG}`.replace(/__MW__/g, mapW.toFixed(1)).replace(/__MD__/g, mapD.toFixed(1)));
     };
     const prevKey = mat.customProgramCacheKey?.bind(mat);
-    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-atmo-v7`;
+    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-atmo-v8`;
     mat.needsUpdate = true;
   }
 
@@ -512,18 +512,26 @@ export function createMapAtmosphere({
     c.width = c.height = 128;
     const g = c.getContext('2d');
     const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(255,200,110,0.9)');
-    gr.addColorStop(0.4, 'rgba(255,170,80,0.38)');
+    gr.addColorStop(0, 'rgba(255,190,90,0.55)');
+    gr.addColorStop(0.25, 'rgba(255,176,80,0.34)');
+    gr.addColorStop(0.5, 'rgba(255,160,70,0.14)');
+    gr.addColorStop(0.75, 'rgba(255,150,60,0.04)');
     gr.addColorStop(1, 'rgba(255,150,60,0)');
     g.fillStyle = gr;
     g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c);
-    return new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 });
+    return new THREE.SpriteMaterial({ map: t, blending: THREE.NormalBlending, transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 });
   })();
   const NIGHT_HAZE = new THREE.Color('#23305A');
   const NIGHT_KEY = new THREE.Color('#8CA3E0');
   const NIGHT_HEMI = new THREE.Color('#7F90C8');
+  // 灵川（非市区）夜色：偏蓝紫、暖一点，不发灰；市区仍用上面三色
+  const LC_HAZE = new THREE.Color('#2C2D66');
+  const LC_KEY = new THREE.Color('#A79CE0');
+  const LC_HEMI = new THREE.Color('#8C86CC');
   const nightHaze = new THREE.Color();
+  const nightKeyC = new THREE.Color();
+  const nightHemiC = new THREE.Color();
   const setNight = (on) => {
     nightTarget = on ? 1 : 0;
     document.body.dataset.night = on ? '1' : '0';
@@ -831,7 +839,10 @@ export function createMapAtmosphere({
     const step = dt / 1.5;
     nightU.value = nightU.value < nightTarget ? Math.min(nightTarget, nightU.value + step) : Math.max(nightTarget, nightU.value - step);
     const nE = smoothstep(0, 1, nightU.value);
-    nightHaze.copy(curHaze).lerp(NIGHT_HAZE, nE * 0.9);
+    const cityW = dom && dom.id === 'guilin-city' ? domW : 0;
+    const lcK = 1 - cityW;
+    nightHaze.copy(NIGHT_HAZE).lerp(LC_HAZE, lcK);
+    nightHaze.copy(curHaze).lerp(nightHaze, nE * 0.9);
     scene.fog.color.copy(nightHaze);
     if (scene.background?.isColor) scene.background.copy(nightHaze);
     tableMat.color.copy(nightHaze);
@@ -850,14 +861,14 @@ export function createMapAtmosphere({
       }
     }
     // 立绘与走牌灯一带的暖光晕：每张立绘身后一团加色光，随夜色渐显
-    haloMat.opacity = 0.7 * nE;
+    haloMat.opacity = 0.8 * nE;
     if (nE > 0.01) {
       for (const st of standeeList) {
         if (st._halo || !st.frontMesh || !st.scaleGroup) continue;
         const h = new THREE.Sprite(haloMat);
-        const sz = Math.max(st.baseW || 1, st.baseH || 1) * 2.1;
-        h.scale.set(sz, sz, 1);
-        h.position.set(0, (st.baseH || 1) * 0.42, -0.06);
+        const sz = Math.max(st.baseW || 1, st.baseH || 1) * 1.7;
+        h.scale.set(sz, sz * 0.8, 1);
+        h.position.set(0, (st.baseH || 1) * 0.3, -0.06);
         h.renderOrder = 2;
         st.scaleGroup.add(h);
         st._halo = h;
@@ -869,9 +880,9 @@ export function createMapAtmosphere({
     if (dom) tmpCol.lerp(dom.lightCol, domW * 0.85);
     curLight.lerp(tmpCol, k);
     keyLight.color.copy(curLight);
-    keyLight.color.lerp(NIGHT_KEY, nE);
+    keyLight.color.lerp(nightKeyC.copy(NIGHT_KEY).lerp(LC_KEY, lcK), nE);
     keyLight.intensity = (base.keyI + (dom && dom.id === 'haiyang' ? 0.16 * domW : 0)) * (1 - 0.5 * nE);
-    hemi.color.copy(base.hemi).lerp(curHaze, 0.35 * domW).lerp(NIGHT_HEMI, nE);
+    hemi.color.copy(base.hemi).lerp(curHaze, 0.35 * domW).lerp(nightHemiC.copy(NIGHT_HEMI).lerp(LC_HEMI, lcK), nE);
     hemi.intensity = base.hemiI * (1 - 0.25 * nE);
 
     // 3) 飘飞物：每境一种（银杏 / 桃瓣 / 雾凇雪 / 云絮 / 萤光 / 荷瓣 / 红叶 / 橘花 / 柳絮 / 灯火 / 火星 / 烟雨）
