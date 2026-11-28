@@ -487,7 +487,7 @@ export function createMapAtmosphere({
         .replace('#include <fog_fragment>', `#include <fog_fragment>\n${FRAG_FOG}`.replace(/__MW__/g, mapW.toFixed(1)).replace(/__MD__/g, mapD.toFixed(1)));
     };
     const prevKey = mat.customProgramCacheKey?.bind(mat);
-    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-atmo-v6`;
+    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-atmo-v7`;
     mat.needsUpdate = true;
   }
 
@@ -507,9 +507,22 @@ export function createMapAtmosphere({
   let nightTarget = 0;
   let nightPrev = -1;
   let standeeList = [];
-  const NIGHT_HAZE = new THREE.Color('#141C34');
+  const haloMat = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,200,110,0.9)');
+    gr.addColorStop(0.4, 'rgba(255,170,80,0.38)');
+    gr.addColorStop(1, 'rgba(255,150,60,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    return new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 });
+  })();
+  const NIGHT_HAZE = new THREE.Color('#23305A');
   const NIGHT_KEY = new THREE.Color('#8CA3E0');
-  const NIGHT_HEMI = new THREE.Color('#6A7DB8');
+  const NIGHT_HEMI = new THREE.Color('#7F90C8');
   const nightHaze = new THREE.Color();
   const setNight = (on) => {
     nightTarget = on ? 1 : 0;
@@ -818,7 +831,7 @@ export function createMapAtmosphere({
     const step = dt / 1.5;
     nightU.value = nightU.value < nightTarget ? Math.min(nightTarget, nightU.value + step) : Math.max(nightTarget, nightU.value - step);
     const nE = smoothstep(0, 1, nightU.value);
-    nightHaze.copy(curHaze).lerp(NIGHT_HAZE, nE * 0.96);
+    nightHaze.copy(curHaze).lerp(NIGHT_HAZE, nE * 0.9);
     scene.fog.color.copy(nightHaze);
     if (scene.background?.isColor) scene.background.copy(nightHaze);
     tableMat.color.copy(nightHaze);
@@ -833,19 +846,33 @@ export function createMapAtmosphere({
           m.emissiveMap = m.map;
           m.needsUpdate = true;
         }
-        m.emissive.setScalar(0.3 * nE);
+        m.emissive.setScalar(0.42 * nE);
       }
     }
-    scene.fog.density = lerp(base.fogDensity * 0.45, 0.0125, smoothstep(0.75, 3.6, zoom)) * (1 + 0.35 * nE);
+    // 立绘与走牌灯一带的暖光晕：每张立绘身后一团加色光，随夜色渐显
+    haloMat.opacity = 0.7 * nE;
+    if (nE > 0.01) {
+      for (const st of standeeList) {
+        if (st._halo || !st.frontMesh || !st.scaleGroup) continue;
+        const h = new THREE.Sprite(haloMat);
+        const sz = Math.max(st.baseW || 1, st.baseH || 1) * 2.1;
+        h.scale.set(sz, sz, 1);
+        h.position.set(0, (st.baseH || 1) * 0.42, -0.06);
+        h.renderOrder = 2;
+        st.scaleGroup.add(h);
+        st._halo = h;
+      }
+    }
+    scene.fog.density = lerp(base.fogDensity * 0.45, 0.0125, smoothstep(0.75, 3.6, zoom)) * (1 + 0.12 * nE);
 
     tmpCol.copy(base.key);
     if (dom) tmpCol.lerp(dom.lightCol, domW * 0.85);
     curLight.lerp(tmpCol, k);
     keyLight.color.copy(curLight);
     keyLight.color.lerp(NIGHT_KEY, nE);
-    keyLight.intensity = (base.keyI + (dom && dom.id === 'haiyang' ? 0.16 * domW : 0)) * (1 - 0.75 * nE);
+    keyLight.intensity = (base.keyI + (dom && dom.id === 'haiyang' ? 0.16 * domW : 0)) * (1 - 0.5 * nE);
     hemi.color.copy(base.hemi).lerp(curHaze, 0.35 * domW).lerp(NIGHT_HEMI, nE);
-    hemi.intensity = base.hemiI * (1 - 0.55 * nE);
+    hemi.intensity = base.hemiI * (1 - 0.25 * nE);
 
     // 3) 飘飞物：每境一种（银杏 / 桃瓣 / 雾凇雪 / 云絮 / 萤光 / 荷瓣 / 红叶 / 橘花 / 柳絮 / 灯火 / 火星 / 烟雨）
     fxTargetKind = dom && domW > 0.18 ? dom.fx : 'jade';
@@ -937,7 +964,7 @@ export function createMapAtmosphere({
     // 5) 屏幕氛围层
     if (overlay) {
       const a = dom ? domW : 0;
-      const toNight = (rgb) => rgb.split(',').map((v, i) => Math.round(lerp(+v, [16, 24, 48][i], nE * 0.9))).join(', ');
+      const toNight = (rgb) => rgb.split(',').map((v, i) => Math.round(lerp(+v, [16, 24, 48][i], nE * 0.6))).join(', ');
       const ov = toNight(dom ? dom.overlay : '220, 232, 226');
       const glow = toNight(dom ? dom.glow : '236, 244, 240');
       const fxName = dom && domW > 0.18 ? dom.fx : 'jade';
