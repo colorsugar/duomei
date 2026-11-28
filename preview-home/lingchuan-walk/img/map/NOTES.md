@@ -19,3 +19,27 @@
 
 ## 署名
 底图数据 © OpenStreetMap contributors (ODbL)。不含店名。
+
+## 首屏体积（桌面 1440×900，线上 `?tour=0`，加载后 6 秒内，按压缩后传输体积）
+瘦身前共 95 个请求、10.03 MB。前 15 大：
+
+| 字节 | 请求 |
+|---|---|
+| 972092 | img/map/lingchuan-dem-l0.webp |
+| 644912 | storybook/img/gr-guilin.webp |
+| 521778 | storybook/img/gr-lingchuan.webp |
+| 278043 | storybook/vendor/three.core.js |
+| 269456 | f/msz-lc-3.woff2 |
+| 244376 | storybook/img/bd-lingchuan.webp |
+| 227548 | f/msz-lc-2.woff2 |
+| 219024 | storybook/img/cut-ginkgo.webp |
+| 209576 | storybook/img/cut-mifen-stove.webp |
+| 205456 | storybook/img/cut-mifen-bowl.webp |
+| 200206 | storybook/img/cut-ginkgo-shaiqiu.webp |
+| 191112 | storybook/img/cut-pomelo.webp |
+| 182909 | img/map/lingchuan-dem-height.png |
+| 178114 | storybook/img/cut-ginkgo-leaning.webp |
+| 176884 | img/lc-13.webp |
+
+按目录：`storybook/img` 4.96 MB（28 张）、`img` 3.19 MB（36 张）、`f` 1.19 MB（8 个）、three 0.41 MB。手机瘦身前 94 个请求、6.12 MB（用 `img/m/` 小图，本次没动）。
+做法见手册；清单可用 `scripts/recompress-firstscreen.py <请求清单>` 重跑。
