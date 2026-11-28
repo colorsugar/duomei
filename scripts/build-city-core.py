@@ -28,7 +28,7 @@ CACHE = Path.home() / ".gb/city-core"
 # 中心 + 半宽（米）。经纬度范围按 1:1 墨卡托取，所以图和世界坐标线性对应
 CLON, CLAT, HALF_M = 110.2930, 25.2760, 1500.0
 # 重点小块高清图：python3 build-city-core.py --patch <名> <lon> <lat> <半宽米>
-# 输出 img/map/city-hd-<名>-l.webp(1536) / -m.webp(800)，范围写进 img/map/city-hd.json；路加粗、描边更深，z20 才看得清
+# 城区以外的小块加 --own 单独取数；输出 img/map/city-hd-<名>-l.webp(1536) / -m.webp(800)，范围写进 img/map/city-hd.json；路加粗、描边更深，z20 才看得清
 PATCH = None
 if "--patch" in sys.argv:
     i = sys.argv.index("--patch")
@@ -59,7 +59,8 @@ def P(lon, lat):
 
 
 def fetch():
-    raw = CACHE / "raw.json"
+    # --own：该小块用自己的 Overpass 缓存 raw-<名>.json（灵川乡镇等城区之外的小块；城区四块共用 raw.json）
+    raw = CACHE / (f"raw-{PATCH}.json" if PATCH and "--own" in sys.argv else "raw.json")
     if raw.exists() and raw.stat().st_size > 1000:
         return json.loads(raw.read_text(encoding="utf-8"))
     bb = f"{LAT0:.4f},{LON0:.4f},{LAT1:.4f},{LON1:.4f}"
