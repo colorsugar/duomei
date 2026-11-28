@@ -7,6 +7,7 @@
 // ============================================================================
 
 import { REALMS } from './map-atmo.js';
+import { TOWNSHIPS } from './map-townships.js';
 
 function mulberry32(seed) {
   let s = seed >>> 0;
@@ -339,6 +340,7 @@ const WINDOWS = {
   },
   shop: () => [[30, 82, 14, 18], [54, 82, 14, 18], [78, 82, 14, 18], [25, 115, 10, 10], [93, 115, 10, 10]],
   house: () => [[36, 100, 12, 10], [80, 100, 12, 10]],
+  woodhouse: () => [[50, 96, 28, 14]],
 };
 function windowTexture(THREE, kind, seed) {
   const c = document.createElement('canvas');
@@ -412,11 +414,20 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
   const avoid = [];
   for (const st of standees) avoid.push([st.wx, st.wz, 0.62]);
   // 立绘南侧（镜头一侧）留得更宽，免得前排树挡住立绘
-  const blocked = (x, z, k = 1) => avoid.some(([ax, az, r]) => {
+  const blockedStandee = (x, z, k) => avoid.some(([ax, az, r]) => {
     const dz = z - az;
     const ez = dz > 0 ? dz / 1.9 : dz;
     return (ax - x) ** 2 + ez * ez < (r * k) ** 2;
   });
+  // 区/乡镇名标签：字横向宽，周围让开一圈房和树（椭圆，横 0.5 竖 0.24 世界单位）
+  const labels = [];
+  for (const t of TOWNSHIPS) {
+    if (typeof t.lon !== 'number' || typeof t.lat !== 'number') continue;
+    const w = lonLatToWorld(t.lon, t.lat);
+    labels.push([w.x, w.z]);
+  }
+  const nearLabel = (x, z) => labels.some(([lx, lz]) => ((x - lx) / 0.5) ** 2 + ((z - lz) / 0.24) ** 2 < 1);
+  const blocked = (x, z, k = 1) => nearLabel(x, z) || blockedStandee(x, z, k);
 
   const items = {}; // kind -> [{x,z,h,yaw,flip}]
   const push = (kind, x, z, h, yaw, flip) => {
@@ -470,11 +481,45 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
         }
       }
     }
+    // 灵川各境：村落多放几间、旁边成丛种树，田间另撒稀疏散树；手机减半
+    const LC = new Set(['lantian', 'gongping', 'jiuwu', 'sanjie', 'tanxia', 'lingchuan-zhen', 'dingjiang', 'lingtian', 'haiyang', 'daxu', 'chaotian', 'dajing']);
+    const rl = mulberry32(450324);
+    const mobL = isMobile ? 0.5 : 1;
     for (const [lon, lat, size] of data.villages) {
       const w = lonLatToWorld(lon, lat);
       const realm = realmAt(w.x, w.z);
       const hk = REALM_HOUSE[realm] || 'house';
+      const isLc = LC.has(realm);
       const nh = size === 3 ? 7 : size === 2 ? 4 : 2;
+      if (isLc) {
+        const tableL = REALM_TREES[realm] || REALM_TREES.lingtian;
+        const extraH = Math.round((size === 3 ? 6 : size === 2 ? 4 : 2) * mobL);
+        for (let k = 0; k < extraH; k++) {
+          const a = rl() * Math.PI * 2;
+          const rr = 0.1 + rl() * (size === 3 ? 0.45 : 0.25);
+          const x = w.x + Math.cos(a) * rr;
+          const z = w.z + Math.sin(a) * rr * 0.8;
+          if (blocked(x, z)) continue;
+          push(hk, x, z, 0.2 + rl() * 0.06, (rl() - 0.5) * 0.6, rl() < 0.5);
+        }
+        // 村边一丛树（村口风水树的意思），丛内 3-4 棵
+        const ga = rl() * Math.PI * 2;
+        const gx = w.x + Math.cos(ga) * 0.32;
+        const gz = w.z + Math.sin(ga) * 0.26;
+        for (let k = 0, nt = Math.round((size >= 2 ? 4 : 2) * mobL); k < nt; k++) {
+          const x = gx + (rl() - 0.5) * 0.2;
+          const z = gz + (rl() - 0.5) * 0.16;
+          if (!blocked(x, z)) push(pickKind(tableL, rl()), x, z, 0.34 + rl() * 0.14, (rl() - 0.5) * 0.4, rl() < 0.5);
+        }
+        // 田间散树：村外 0.5-1.3，每村 0-1 棵，疏
+        if (rl() < 0.6 * mobL + 0.2) {
+          const a = rl() * Math.PI * 2;
+          const rr = 0.5 + rl() * 0.8;
+          const x = w.x + Math.cos(a) * rr;
+          const z = w.z + Math.sin(a) * rr * 0.8;
+          if (!blocked(x, z)) push(pickKind(tableL, rl()), x, z, 0.32 + rl() * 0.12, 0, rl() < 0.5);
+        }
+      }
       for (let k = 0; k < nh; k++) {
         const a = rnd() * Math.PI * 2;
         const rr = 0.08 + rnd() * (size === 3 ? 0.4 : 0.2);
@@ -488,6 +533,45 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
         const x = w.x + (rnd() - 0.5) * 0.3;
         const z = w.z + (rnd() - 0.5) * 0.24;
         if (!blocked(x, z)) push(pickKind(table, rnd()), x, z, 0.34 + rnd() * 0.12, 0, rnd() < 0.5);
+      }
+    }
+
+    // 灵川各境中心周围补村落：3-4 个小村团（每团 3-6 间房 + 村口树），田间只撒稀疏树；
+    // 只落在有林或低地的格子上（水面格两者皆 0），避开立绘和区名标签
+    const landAt = (x, z) => {
+      const gx = Math.floor((x + mapW / 2) / cw);
+      const gz = Math.floor((z + mapD / 2) / ch);
+      if (gx < 0 || gz < 0 || gx >= GW || gz >= GH) return false;
+      const i = gz * GW + gx;
+      return data.forest[i] > 0 || data.lowland[i] > 0;
+    };
+    for (const r of REALMS) {
+      if (!LC.has(r.id)) continue;
+      const c = lonLatToWorld(r.lon, r.lat);
+      const tb = REALM_TREES[r.id] || REALM_TREES.lingtian;
+      const hk = REALM_HOUSE[r.id] || 'house';
+      for (let h = 0; h < 4; h++) {
+        const ha = rl() * Math.PI * 2;
+        const hr = 0.3 + rl() * 0.9;
+        const hx = c.x + Math.cos(ha) * hr;
+        const hz = c.z + Math.sin(ha) * hr * 0.8;
+        for (let k = 0, n = Math.round((3 + Math.floor(rl() * 4)) * mobL); k < n; k++) {
+          const x = hx + (rl() - 0.5) * 0.4;
+          const z = hz + (rl() - 0.5) * 0.3;
+          if (!blocked(x, z) && landAt(x, z)) push(hk, x, z, 0.2 + rl() * 0.06, (rl() - 0.5) * 0.6, rl() < 0.5);
+        }
+        for (let k = 0, n = Math.round(2 * mobL); k < n; k++) {
+          const x = hx + (rl() - 0.5) * 0.6;
+          const z = hz + (rl() - 0.5) * 0.5;
+          if (!blocked(x, z) && landAt(x, z)) push(pickKind(tb, rl()), x, z, 0.34 + rl() * 0.14, 0, rl() < 0.5);
+        }
+      }
+      for (let k = 0, n = Math.round(10 * mobL); k < n; k++) {
+        const a = rl() * Math.PI * 2;
+        const rr = 0.2 + Math.sqrt(rl()) * 1.4;
+        const x = c.x + Math.cos(a) * rr;
+        const z = c.z + Math.sin(a) * rr * 0.8;
+        if (!blocked(x, z) && landAt(x, z)) push(pickKind(tb, rl()), x, z, 0.32 + rl() * 0.12, 0, rl() < 0.5);
       }
     }
 
