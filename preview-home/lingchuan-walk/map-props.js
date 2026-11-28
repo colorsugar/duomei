@@ -446,33 +446,71 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
       // 独立随机序列，不影响灵川等地已有树屋的位置
       const rc = mulberry32(450300);
       const mob = isMobile ? 0.5 : 1;
-      const CK = 1.3; // 城区小景离立绘更远，重点立绘脚下不被树楼盖住
+      // 城区立绘密（20 多张挤在 ~3km 内），沿用 0.62 的避让圈会把整个中部清空，
+      // 只剩东缘一条带；城区用小圈（仍偏南加宽），立绘脚下照样留空
+      const CK = 0.55;
+      // 块状疏密：低频噪声分出一片一片的树丛，丛间留空，不排成带
+      const patch = (x, z) => Math.sin(x * 9.1 + 1.7) * Math.cos(z * 7.3 - 0.6) + 0.6 * Math.sin((x + z) * 17.3 + 2.1);
+      // 每 ~0.12 见方限量：树、房各自封顶，东侧楼多的街区不再挤成一团
+      const occ = new Map();
+      const room = (x, z, t, cap) => {
+        const k = `${t}${Math.floor(x / 0.12)},${Math.floor(z / 0.12)}`;
+        const c = occ.get(k) || 0;
+        if (c >= cap) return false;
+        occ.set(k, c + 1);
+        return true;
+      };
+      const waterW = data.city.water.map(([lo, la]) => lonLatToWorld(lo, la));
+      const nearWater = (x, z) => waterW.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 0.0081);
       for (const [lon, lat, n] of data.city.blocks) {
         const w = lonLatToWorld(lon, lat);
-        const nh = Math.round((3 + Math.min(9, Math.ceil(n / 4))) * mob);
+        // OSM 楼数东密西疏（七星区一列占大半），按楼数放会排成一条带；改按 √n 压平
+        const nh = Math.round((2 + Math.min(4, Math.ceil(Math.sqrt(n) / 2))) * mob);
         for (let k = 0; k < nh; k++) {
           const x = w.x + (rc() - 0.5) * 0.15;
           const z = w.z + (rc() - 0.5) * 0.12;
-          if (blocked(x, z, CK)) continue;
+          if (blocked(x, z, CK) || !room(x, z, 'h', 3)) continue;
           const kind = pickKind(CITY_HOUSES, rc());
           push(kind, x, z, (kind === 'apt' ? 0.2 : 0.15) + rc() * 0.07, (rc() - 0.5) * 0.4, rc() < 0.5);
         }
-        const nt = Math.round((2 + Math.min(3, Math.floor(n / 10))) * mob);
+        // 一半街区成丛（树挤在一小团里），另一半几乎无树，丛与丛之间留空
+        const grove = rc() < 0.22 && patch(w.x, w.z) > 0;
+        const nt = grove ? Math.round(4 * mob) : (rc() < 0.25 ? 1 : 0);
+        const gx = w.x + (rc() - 0.5) * 0.3;
+        const gz = w.z + (rc() - 0.5) * 0.26;
         for (let k = 0; k < nt; k++) {
-          const x = w.x + (rc() - 0.5) * 0.16;
-          const z = w.z + (rc() - 0.5) * 0.13;
-          if (blocked(x, z, CK)) continue;
-          push(pickKind(CITY_TREES, rc()), x, z, 0.3 + rc() * 0.14, (rc() - 0.5) * 0.4, rc() < 0.5);
+          const x = gx + (rc() - 0.5) * 0.12;
+          const z = gz + (rc() - 0.5) * 0.1;
+          if (blocked(x, z, CK) || !room(x, z, 't', 2)) continue;
+          push(pickKind(CITY_TREES, rc()), x, z, 0.22 + rc() * 0.1, (rc() - 0.5) * 0.4, rc() < 0.5);
         }
       }
       // 河湖岸：数据已按 ~240m 稀疏成一行，垂柳为主，间植桂花；位置略抖开，不成直线
       for (const [lon, lat] of data.city.water) {
         if (rc() > 0.8) continue;
         const w = lonLatToWorld(lon, lat);
-        const x = w.x + (rc() - 0.5) * 0.12;
-        const z = w.z + (rc() - 0.5) * 0.12;
-        if (blocked(x, z, CK)) continue;
+        const x = w.x + (rc() - 0.5) * 0.2;
+        const z = w.z + (rc() - 0.5) * 0.2;
+        if (patch(x, z) < 0.2 && rc() < 0.75) continue;
+        if (blocked(x, z, CK) || !room(x, z, 't', 2)) continue;
         push(rc() < 0.72 ? 'willow' : 'guihua', x, z, 0.34 + rc() * 0.12, (rc() - 0.5) * 0.4, rc() < 0.5);
+      }
+      // 市区中部补点（街区外圈，z12 不空）：房子成小簇，树成丛；避开立绘和水面
+      const cen = lonLatToWorld(110.2945, 25.2795);
+      const nFill = Math.round(170 * mob);
+      for (let k = 0; k < nFill; k++) {
+        const ang = rc() * Math.PI * 2;
+        const r = 0.24 + Math.sqrt(rc()) * 0.9;
+        const x = cen.x + Math.cos(ang) * r;
+        const z = cen.z + Math.sin(ang) * r * 0.8;
+        if (blocked(x, z, CK) || nearWater(x, z)) continue;
+        if (rc() < 0.5) {
+          if (!room(x, z, 'h', 3)) continue;
+          const kind = pickKind(CITY_HOUSES, rc());
+          push(kind, x, z, (kind === 'apt' ? 0.2 : 0.15) + rc() * 0.07, (rc() - 0.5) * 0.4, rc() < 0.5);
+        } else if (patch(x, z) > 0.3 && room(x, z, 't', 2)) {
+          push(pickKind(CITY_TREES, rc()), x, z, 0.22 + rc() * 0.1, (rc() - 0.5) * 0.4, rc() < 0.5);
+        }
       }
     }
 
