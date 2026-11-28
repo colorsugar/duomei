@@ -25,6 +25,15 @@ const CORE_LON = [110.278099, 110.307901];
 const CORE_LAT = [25.262525, 25.289474];
 const CORE_ZOOM_A = 2.4; // 开始淡入
 const CORE_ZOOM_B = 4.2; // 完全显示
+// 重点小块高清图（img/map/city-hd.json，scripts/build-city-core.py --patch 生成，重跑要同步）：约 700m 一块，约 0.45 m/像素，只在镜头靠近且放大时才下载
+const HD_PATCHES = {
+  xiangbi: { lon: [110.288023, 110.294977], lat: [25.266956, 25.273244] },
+  wangcheng: { lon: [110.291123, 110.298077], lat: [25.280456, 25.286744] },
+  shuangta: { lon: [110.285725, 110.293275], lat: [25.272086, 25.278914] },
+  ronghu: { lon: [110.281023, 110.287977], lat: [25.274656, 25.280944] },
+};
+const HD_ZOOM_A = 6.5;
+const HD_ZOOM_B = 9;
 const XB_LL = [110.2915, 25.2701]; // 象鼻山（同 map-city.js 立绘坐标）
 const XB_ZOOM_A = 9.5;
 const XB_ZOOM_B = 11;
@@ -236,6 +245,7 @@ export function createStreetBlock({ THREE, scene, lonLatToWorld, sampleElevation
   /** DEM 载入后重算高度；路和楼贴着地形抬一点点，避免和地形抢深度 */
   function refresh() {
     coreHeights();
+    for (const p of hd) if (p.mesh) hdHeights(p);
     xbHeights();
     if (!mesh) return;
     const arr = mesh.geometry.attributes.position;
@@ -291,6 +301,46 @@ export function createStreetBlock({ THREE, scene, lonLatToWorld, sampleElevation
       scene.add(core.mesh);
       coreHeights();
     }, undefined, () => { core.loading = false; });
+  }
+
+  // ---------------- 重点小块高清图 ----------------
+  const hd = Object.entries(HD_PATCHES).map(([name, r]) => {
+    const a = lonLatToWorld(r.lon[0], r.lat[1]);
+    const b = lonLatToWorld(r.lon[1], r.lat[0]);
+    return { name, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2, hw: Math.abs(b.x - a.x) / 2, hd: Math.abs(b.z - a.z) / 2, mesh: null, loading: false, alpha: 0 };
+  });
+
+  function hdK(p, tx, tz, zoom) {
+    const d = Math.max(Math.abs(tx - p.cx) / p.hw, Math.abs(tz - p.cz) / p.hd);
+    return smoothstep(1.5, 0.9, d) * smoothstep(HD_ZOOM_A, HD_ZOOM_B, zoom);
+  }
+
+  function hdHeights(p) {
+    const arr = p.mesh.geometry.attributes.position;
+    for (let i = 0; i < arr.count; i++) arr.setY(i, sampleElevation(p.cx + arr.getX(i), p.cz + arr.getZ(i)) + CORE_LIFT);
+    arr.needsUpdate = true;
+  }
+
+  function loadHd(p) {
+    p.loading = true;
+    new THREE.TextureLoader().load(`./img/map/city-hd-${p.name}-${isMobile ? 'm' : 'l'}.webp`, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const geo = new THREE.PlaneGeometry(p.hw * 2, p.hd * 2, 24, 24);
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.MeshLambertMaterial({
+        map: tex, transparent: true, opacity: 0, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+      });
+      p.mesh = new THREE.Mesh(geo, m);
+      p.mesh.position.set(p.cx, 0, p.cz);
+      p.mesh.frustumCulled = false;
+      p.mesh.renderOrder = 2;
+      p.mesh.receiveShadow = true;
+      p.mesh.visible = false;
+      scene.add(p.mesh);
+      hdHeights(p);
+    }, undefined, () => { p.loading = false; });
   }
 
   // ---------------- 象鼻山近景试点 ----------------
@@ -369,6 +419,16 @@ export function createStreetBlock({ THREE, scene, lonLatToWorld, sampleElevation
     if (core.mesh) {
       core.mesh.material.opacity = core.alpha;
       core.mesh.visible = core.alpha > 0.02;
+    }
+
+    for (const p of hd) {
+      const k = hdK(p, tx, tz, zoom);
+      if (k > 0.01 && !p.mesh && !p.loading) loadHd(p);
+      p.alpha += (k - p.alpha) * 0.2;
+      if (p.mesh) {
+        p.mesh.material.opacity = p.alpha;
+        p.mesh.visible = p.alpha > 0.02;
+      }
     }
 
     const bk = xbK(tx, tz, zoom);

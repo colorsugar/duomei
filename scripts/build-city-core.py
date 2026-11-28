@@ -15,6 +15,7 @@ import json
 import math
 import urllib.parse
 import urllib.request
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,14 @@ CACHE = Path.home() / ".gb/city-core"
 
 # 中心 + 半宽（米）。经纬度范围按 1:1 墨卡托取，所以图和世界坐标线性对应
 CLON, CLAT, HALF_M = 110.2930, 25.2760, 1500.0
+# 重点小块高清图：python3 build-city-core.py --patch <名> <lon> <lat> <半宽米>
+# 输出 img/map/city-hd-<名>-l.webp(1536) / -m.webp(800)，范围写进 img/map/city-hd.json；路加粗、描边更深，z20 才看得清
+PATCH = None
+if "--patch" in sys.argv:
+    i = sys.argv.index("--patch")
+    PATCH = sys.argv[i + 1]
+    CLON, CLAT, HALF_M = float(sys.argv[i + 2]), float(sys.argv[i + 3]), float(sys.argv[i + 4])
+WB = 1.45 if PATCH else 1.0  # 路宽放大
 SS = 4096  # 超采样画布，缩到 2048 / 1024 去锯齿
 R = 6378137.0
 
@@ -232,6 +241,7 @@ def main():
     for stage in (0, 1):
         for kind in order:
             w, core_c, edge_c = ROAD[kind]
+            w *= WB
             for cls, pts, bridge in roads:
                 if cls != kind:
                     continue
@@ -275,6 +285,15 @@ def main():
     out.putalpha(Image.fromarray(alpha))
     dst = OUT / "img/map"
     dst.mkdir(parents=True, exist_ok=True)
+    if PATCH:
+        for sz, sfx in ((1536, "l"), (800, "m")):
+            out.resize((sz, sz), Image.LANCZOS).save(dst / f"city-hd-{PATCH}-{sfx}.webp", "WEBP", quality=74, method=6)
+            print(PATCH, sfx, (dst / f"city-hd-{PATCH}-{sfx}.webp").stat().st_size // 1024, "KB")
+        jp = dst / "city-hd.json"
+        cfg = json.loads(jp.read_text(encoding="utf-8")) if jp.exists() else {"source": "OpenStreetMap contributors (ODbL)", "patches": {}}
+        cfg["patches"][PATCH] = {"lon": [round(LON0, 6), round(LON1, 6)], "lat": [round(LAT0, 6), round(LAT1, 6)]}
+        jp.write_text(json.dumps(cfg, ensure_ascii=False) + "\n", encoding="utf-8")
+        return
     for name, size, q in (("city-core-l.webp", 2048, 80), ("city-core-m.webp", 1024, 78)):
         out.resize((size, size), Image.LANCZOS).save(dst / name, "WEBP", quality=q, method=5)
         print(name, (dst / name).stat().st_size // 1024, "KB")

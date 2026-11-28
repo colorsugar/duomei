@@ -1344,3 +1344,11 @@ body[data-mode="depth"][data-depth-scene="paideng"] .card-close {
     font-size: 11px;
   }
 }
+
+/* 手机：比例尺移到底部卡片上方，不压顶部乡镇标签（map.css 在后加载，故加权重） */
+@media (max-width: 919px) {
+  html body .lc-scale-bar {
+    top: auto;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 128px);
+  }
+}

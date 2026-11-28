@@ -11,6 +11,7 @@ import { createMapAtmosphere } from './map-atmo.js';
 import { createMapProps } from './map-props.js';
 import { createRegionHighlight } from './map-region.js';
 import { createStreetBlock } from './map-street.js';
+import { createBoat } from './map-boat.js';
 
 // 桂林全境（市辖 17 个县区）连成一张：1:1 墨卡托画框，8x8 张 1024 瓦片（scripts/build-guilin-atlas.py）
 // 世界尺寸按旧画框（1.14° 宽 = 40 单位）的比例放大，缩放档位、立绘大小在各处保持原样
@@ -798,6 +799,7 @@ export function createInteractive3DMap({
     },
   });
   const street = createStreetBlock({ THREE, scene, lonLatToWorld, sampleElevation, isMobile });
+  const boat = createBoat({ THREE, scene, lonLatToWorld, sampleElevation, isMobile });
   const notifyFocus = (id) => {
     region.setTown(id);
     onFocusTownChange?.(id);
@@ -1050,7 +1052,11 @@ export function createInteractive3DMap({
     camState.lockedTownId = townId;
     camState.targetTx = at.x;
     camState.targetTz = at.z;
-    camState.targetZoom = clamp(zoomLevel, MIN_ZOOM, MAX_ZOOM);
+    {
+      // 与每帧上限(约 1522 行)同一个 cap，避免先飞向 30 再被压回
+      const cap = Math.max(ALL_MAX_ZOOM, street.zoomCap(camState.targetTx, camState.targetTz, BASE_MAX_ZOOM, MAX_ZOOM));
+      camState.targetZoom = clamp(zoomLevel, MIN_ZOOM, Math.min(MAX_ZOOM, cap));
+    }
     if (camState.nearestTownId !== townId) {
       camState.nearestTownId = townId;
       notifyFocus(townId);
@@ -1789,6 +1795,7 @@ export function createInteractive3DMap({
     pGeo.attributes.position.needsUpdate = true;
 
     props.update(z);
+    boat.update(dt, time, { zoom: z, tx: camState.tx, tz: camState.tz });
     atmo.update(dt, time, { tx: camState.tx, tz: camState.tz, zoom: z, pose, camera, worldScale });
 
     renderer.render(scene, camera);
@@ -1817,7 +1824,7 @@ export function createInteractive3DMap({
         sx: (projV.x * 0.5 + 0.5) * view.w,
         sy: (-projV.y * 0.5 + 0.5) * view.h,
         rot: w.rot || 0,
-        visible: projV.z > 0.02 && projV.z < 1 && z < 8,
+        visible: projV.z > 0.02 && projV.z < 1 && (z < 8 || w.text.endsWith('湖')), // 湖名近景也显示，其余水名仍只在远景
       });
     }
 
