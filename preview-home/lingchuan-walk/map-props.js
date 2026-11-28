@@ -345,7 +345,8 @@ const WINDOWS = {
   house: () => [[36, 100, 12, 10], [80, 100, 12, 10]],
   woodhouse: () => [[50, 96, 28, 14]],
 };
-WINDOWS.house2 = WINDOWS.house;
+// 近景(z20)屋顶盖住墙面：窗放大，并在屋面加一盏老虎窗，夜里才看得见
+WINDOWS.house2 = () => [[32, 94, 18, 14], [78, 94, 18, 14], [56, 66, 16, 12]];
 function windowTexture(THREE, kind, seed) {
   const c = document.createElement('canvas');
   c.width = TEX_W;
@@ -400,7 +401,7 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
         sh.uniforms.uWinMap = { value: winTex };
         const warm = LC_WARM.has(k);
         sh.uniforms.uWinCol = { value: warm ? new THREE.Color(1.0, 0.56, 0.12) : new THREE.Color(1.0, 0.78, 0.42) };
-        sh.uniforms.uWinI = { value: warm ? 1.25 : 1.5 };
+        sh.uniforms.uWinI = { value: warm ? 0.95 : 1.5 };
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', '#include <common>\nvarying float vWinPh;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvWinPh = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);');
@@ -414,7 +415,7 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
   totalEmissiveRadiance += uWinCol * lit * uWinI;
 }`);
       };
-      m.customProgramCacheKey = () => 'lc-props-win-v2' + (LC_WARM.has(k) ? 'w' : '');
+      m.customProgramCacheKey = () => 'lc-props-win-v3' + (LC_WARM.has(k) ? 'w' : '');
     }
   }
 
