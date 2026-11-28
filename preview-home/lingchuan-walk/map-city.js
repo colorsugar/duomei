@@ -68,7 +68,7 @@ export const CITY_POIS = [
 
   // -------------------- 秀峰区 --------------------
   P({
-    id: 'gl-duxiufeng', slug: 'duxiufeng', townId: 'xiufeng', tier: 1, featured: true, heightScale: 1.5,
+    id: 'gl-duxiufeng', slug: 'duxiufeng', townId: 'xiufeng', tier: 2, heightScale: 1.5, // 降为二级，桌面远中景让位给山体立绘
     title: '独秀峰 · 靖江王城', subtitle: '秀峰区 · 老城正中', category: '古村',
     lon: 110.2946, lat: 25.2836,
     tagline: '王城红墙围着一座孤峰，「桂林山水甲天下」就刻在峰上。',

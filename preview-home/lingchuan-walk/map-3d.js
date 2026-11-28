@@ -1050,7 +1050,11 @@ export function createInteractive3DMap({
     camState.lockedTownId = townId;
     camState.targetTx = at.x;
     camState.targetTz = at.z;
-    camState.targetZoom = clamp(zoomLevel, MIN_ZOOM, MAX_ZOOM);
+    {
+      // 与每帧上限(约 1522 行)同一个 cap，避免先飞向 30 再被压回
+      const cap = Math.max(ALL_MAX_ZOOM, street.zoomCap(camState.targetTx, camState.targetTz, BASE_MAX_ZOOM, MAX_ZOOM));
+      camState.targetZoom = clamp(zoomLevel, MIN_ZOOM, Math.min(MAX_ZOOM, cap));
+    }
     if (camState.nearestTownId !== townId) {
       camState.nearestTownId = townId;
       notifyFocus(townId);
@@ -1817,7 +1821,7 @@ export function createInteractive3DMap({
         sx: (projV.x * 0.5 + 0.5) * view.w,
         sy: (-projV.y * 0.5 + 0.5) * view.h,
         rot: w.rot || 0,
-        visible: projV.z > 0.02 && projV.z < 1 && z < 8,
+        visible: projV.z > 0.02 && projV.z < 1 && (z < 8 || w.text.endsWith('湖')), // 湖名近景也显示，其余水名仍只在远景
       });
     }
 
