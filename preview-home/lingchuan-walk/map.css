@@ -212,15 +212,15 @@ body[data-mode="map"] #vignette {
 
 .lc-water-lbl.is-lake {
   z-index: 3;
-  padding: 3px 9px;
-  border-radius: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
   background: rgba(252, 248, 240, 0.92);
   border: 0.8px solid rgba(31, 94, 91, 0.45);
   box-shadow: 0 2px 9px rgba(28, 25, 22, 0.12);
-  font-size: 12.5px;
+  font-size: 10.5px;
   font-style: normal;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   color: #1f5e5b;
   text-shadow: none;
 }
