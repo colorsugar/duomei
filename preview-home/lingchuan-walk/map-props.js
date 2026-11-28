@@ -329,9 +329,12 @@ const REALM_TREES = {
 // 城区小景（楼房聚类 + 滨水垂柳），数据在 map-props.json 的 city 键，由 scripts/build-city-props.py 生成
 const CITY_TREES = { guihua: 5, banyan: 2, round: 3, orange: 1 };
 const CITY_HOUSES = { apt: 4, shop: 3, house: 3 };
+const LC_WARM = new Set(['house2', 'woodhouse']); // 灵川窗灯：暖黄（原白点是过曝）
 const REALM_HOUSE = { lantian: 'woodhouse', dajing: 'woodhouse', gongping: 'woodhouse', longsheng: 'woodhouse' };
 
 // 夜晚窗灯：只画窗，R 通道 = 每扇窗自己的点亮先后（0..1），G 通道 = 窗的遮罩
+// 灵川村房：同一个房形另开一份材质，只为窗灯颜色（市区的 house 窗灯不变）
+KINDS.house2 = KINDS.house;
 const WINDOWS = {
   apt: () => {
     const r = [];
@@ -342,6 +345,7 @@ const WINDOWS = {
   house: () => [[36, 100, 12, 10], [80, 100, 12, 10]],
   woodhouse: () => [[50, 96, 28, 14]],
 };
+WINDOWS.house2 = WINDOWS.house;
 function windowTexture(THREE, kind, seed) {
   const c = document.createElement('canvas');
   c.width = TEX_W;
@@ -394,20 +398,23 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uNight = nightU;
         sh.uniforms.uWinMap = { value: winTex };
+        const warm = LC_WARM.has(k);
+        sh.uniforms.uWinCol = { value: warm ? new THREE.Color(1.0, 0.56, 0.12) : new THREE.Color(1.0, 0.78, 0.42) };
+        sh.uniforms.uWinI = { value: warm ? 1.25 : 1.5 };
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', '#include <common>\nvarying float vWinPh;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvWinPh = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying float vWinPh;\nuniform float uNight;\nuniform sampler2D uWinMap;')
+          .replace('#include <common>', '#include <common>\nvarying float vWinPh;\nuniform vec3 uWinCol;\nuniform float uWinI;\nuniform float uNight;\nuniform sampler2D uWinMap;')
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
   vec4 w = texture2D(uWinMap, vMapUv);
   float thr = 0.05 + fract(w.r + vWinPh) * 0.95;
   float lit = smoothstep(thr, thr + 0.1, uNight * 1.08) * step(0.5, w.g);
-  totalEmissiveRadiance += vec3(1.0, 0.78, 0.42) * lit * 1.5;
+  totalEmissiveRadiance += uWinCol * lit * uWinI;
 }`);
       };
-      m.customProgramCacheKey = () => 'lc-props-win-v1';
+      m.customProgramCacheKey = () => 'lc-props-win-v2' + (LC_WARM.has(k) ? 'w' : '');
     }
   }
 
@@ -488,8 +495,8 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
     for (const [lon, lat, size] of data.villages) {
       const w = lonLatToWorld(lon, lat);
       const realm = realmAt(w.x, w.z);
-      const hk = REALM_HOUSE[realm] || 'house';
       const isLc = LC.has(realm);
+      const hk = REALM_HOUSE[realm] || (isLc ? 'house2' : 'house');
       const nh = size === 3 ? 7 : size === 2 ? 4 : 2;
       if (isLc) {
         const tableL = REALM_TREES[realm] || REALM_TREES.lingtian;
@@ -549,7 +556,7 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
       if (!LC.has(r.id)) continue;
       const c = lonLatToWorld(r.lon, r.lat);
       const tb = REALM_TREES[r.id] || REALM_TREES.lingtian;
-      const hk = REALM_HOUSE[r.id] || 'house';
+      const hk = REALM_HOUSE[r.id] || 'house2';
       for (let h = 0; h < 4; h++) {
         const ha = rl() * Math.PI * 2;
         const hr = 0.3 + rl() * 0.9;
@@ -598,7 +605,7 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
         if (!LC.has(r.id)) continue;
         const c = lonLatToWorld(r.lon, r.lat);
         const tb = REALM_TREES[r.id] || REALM_TREES.lingtian;
-        const hk = REALM_HOUSE[r.id] || 'house';
+        const hk = REALM_HOUSE[r.id] || 'house2';
         // 村团：4-6 间挤在一小团里，团旁一两棵树
         for (let h = 0, nh = Math.round(18 * mobL); h < nh; h++) {
           const [hx, hz] = ring(c, 0.15, 1.3);
@@ -631,7 +638,7 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
       }
     }
 
-    // 灵川四镇真实居民地（map-props.json 的 lc：OSM 建筑/居民地面形，每 ~300m 格一点，
+    // 灵川四镇真实居民地（map-props.json 的 lc：OSM 建筑/居民地面形，每 ~130m 格一点，
     // 权重 n 越大房越多）。按真实坐标补成片村房，避开立绘和区名标签，夜里沿用窗灯。
     // 独立随机序列，不动已有树屋。房与树各自按小格限量，手机减半。
     if (Array.isArray(data.lc)) {
@@ -639,7 +646,7 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
       const mobLc = isMobile ? 0.5 : 1;
       const occL = new Map();
       const roomL = (x, z, t, cap) => {
-        const k = `${t}${Math.floor(x / 0.06)},${Math.floor(z / 0.06)}`;
+        const k = `${t}${Math.floor(x / 0.04)},${Math.floor(z / 0.04)}`;
         const c = occL.get(k) || 0;
         if (c >= cap) return false;
         occL.set(k, c + 1);
@@ -648,15 +655,15 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
       for (const [lon, lat, n] of data.lc) {
         const w = lonLatToWorld(lon, lat);
         const realm = realmAt(w.x, w.z);
-        const hk = REALM_HOUSE[realm] || 'house';
+        const hk = REALM_HOUSE[realm] || 'house2';
         const tb = REALM_TREES[realm] || REALM_TREES.lingtian;
-        // 每格 ~300m：权重 9 的中心镇一格铺到 6 间，稀格 2 间
-        const nh = Math.max(3, Math.round((2 + n * 0.7) * mobLc));
+        // 每格 ~130m：权重 9 的中心镇一格铺到 5 间，稀格 2 间；立绘避让圈比树小
+        const nh = Math.max(2, Math.round((3 + n * 1.1) * mobLc));
         for (let k = 0; k < nh; k++) {
-          const x = w.x + (rlc() - 0.5) * 0.14;
-          const z = w.z + (rlc() - 0.5) * 0.11;
-          if (blocked(x, z, 0.6) || !roomL(x, z, 'h', 6)) continue;
-          push(hk, x, z, 0.44 + rlc() * 0.1, (rlc() - 0.5) * 0.6, rlc() < 0.5);
+          const x = w.x + (rlc() - 0.5) * 0.08;
+          const z = w.z + (rlc() - 0.5) * 0.065;
+          if (blocked(x, z, 0.2) || !roomL(x, z, 'h', 8)) continue;
+          push(hk, x, z, 0.24 + rlc() * 0.05, (rlc() - 0.5) * 0.6, rlc() < 0.5);
         }
         // 密集格旁一两棵村口树
         const nt = n >= 5 ? Math.round(2 * mobLc) : rlc() < 0.4 ? 1 : 0;
