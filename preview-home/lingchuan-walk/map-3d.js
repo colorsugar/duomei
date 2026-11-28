@@ -473,7 +473,39 @@ export function createInteractive3DMap({
     mapW: MAP_W,
     mapD: MAP_D,
   });
+
+  // 远山纸艺化：县域色洗（map-atmo 的境色）在山上压得太平，远山成一片橙红。
+  // 在其后按高程分层：山地把底图自然的山色拉回来，层层纸片错落，层缘投一道浅影、露一线亮边。
+  // shortcut: 只在 map-atmo 着色片段含下面这一行时生效；那一行改名后这里变成不做事，需同步改。
+  const ATMO_MIX = 'diffuseColor.rgb = mix(c0, g, amt);';
+  const PAPER_HILLS = `
+  {
+    float hh = clamp(vAtmoW.y / 1.58, 0.0, 1.0);
+    float hill = smoothstep(0.03, 0.2, hh) * (1.0 - water);
+    vec3 nat = c0 * vec3(0.84, 1.0, 0.80);
+    nat = mix(vec3(dot(nat, vec3(0.299, 0.587, 0.114))), nat, 1.25);
+    diffuseColor.rgb = mix(diffuseColor.rgb, nat, hill * 0.78);
+    float bands = hh * 11.0 + atmoNoise(vAtmoW.xz * 1.7) * 0.35;
+    float bi = floor(bands);
+    float bf = fract(bands);
+    float shade = smoothstep(0.68, 1.0, bf) * 0.26;
+    float edge = (1.0 - smoothstep(0.0, 0.07, bf)) * 0.10;
+    float tone = (fract(bi * 0.618) - 0.5) * 0.10;
+    diffuseColor.rgb *= 1.0 + hill * (tone - shade);
+    diffuseColor.rgb += vec3(1.0, 0.97, 0.88) * edge * hill;
+  }`;
+  function paperHills(mat) {
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, r) => {
+      prev?.(shader, r);
+      shader.fragmentShader = shader.fragmentShader.replace(ATMO_MIX, ATMO_MIX + PAPER_HILLS);
+    };
+    const prevKey = mat.customProgramCacheKey?.bind(mat);
+    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|lc-hills-v2`;
+    mat.needsUpdate = true;
+  }
   atmo.patchMaterial(terrainMat);
+  paperHills(terrainMat);
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
@@ -541,6 +573,7 @@ export function createInteractive3DMap({
           polygonOffsetUnits: -2.0,
         });
         atmo.patchMaterial(mat);
+        paperHills(mat);
         const mesh = new THREE.Mesh(geo, mat);
         mesh.receiveShadow = true;
         mesh.visible = false;
