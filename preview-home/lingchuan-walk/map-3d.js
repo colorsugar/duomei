@@ -85,8 +85,26 @@ export function pctToWorld(px, py) {
   };
 }
 
+/** 接触暗影：暖褐径向渐变（全部立绘共用一张） */
+let contactShadowTex = null;
+function getContactShadowTexture(THREE) {
+  if (contactShadowTex) return contactShadowTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  grd.addColorStop(0, 'rgba(74, 48, 28, 0.62)');
+  grd.addColorStop(0.55, 'rgba(74, 48, 28, 0.26)');
+  grd.addColorStop(1, 'rgba(74, 48, 28, 0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  contactShadowTex = new THREE.CanvasTexture(c);
+  return contactShadowTex;
+}
+
 class PopSpring {
-  constructor(stiffness = 155, damping = 16.5) {
+  constructor(stiffness = 155, damping = 13.5) {
     this.k = stiffness;
     this.d = damping;
     this.p = 0;
@@ -207,7 +225,7 @@ function buildFramedPaperTexture(THREE, img, maxAniso) {
 }
 
 /** 从动态懒加载的透明工笔 WebP 生成手裁宣纸白边纸雕纹理 */
-function buildLazyDieCutTexture(THREE, img, { rim = true, kraftBack = false, flipX = false } = {}, maxAniso = 4) {
+function buildLazyDieCutTexture(THREE, img, { rim = true, kraftBack = false, flipX = false } = {}, maxAniso = 4, isMobileTex = false) {
   const maxDim = 512;
   const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
   const iw = Math.max(2, Math.round((img.width || 400) * scale));
@@ -223,25 +241,38 @@ function buildLazyDieCutTexture(THREE, img, { rim = true, kraftBack = false, fli
   g.clearRect(0, 0, cw, ch);
 
   if (rim) {
-    const off = document.createElement('canvas');
-    off.width = cw;
-    off.height = ch;
-    const og = off.getContext('2d');
-    og.save();
-    if (flipX) {
-      og.translate(cw, 0);
-      og.scale(-1, 1);
+    // 细暗切边（全周，约 2px）+ 只在迎光侧（左/上，对应 keyLight 在 -x、+y）露出一线淡亮边；不再是整圈白边「贴纸光圈」。
+    // 思路借自 xikhar/papercraft（MIT）定律 5：亮边只在迎光一侧。
+    const silhouette = (color) => {
+      const off = document.createElement('canvas');
+      off.width = cw;
+      off.height = ch;
+      const og = off.getContext('2d');
+      og.save();
+      if (flipX) {
+        og.translate(cw, 0);
+        og.scale(-1, 1);
+      }
+      og.drawImage(img, pad, pad, iw, ih);
+      og.restore();
+      og.globalCompositeOperation = 'source-in';
+      og.fillStyle = color;
+      og.fillRect(0, 0, cw, ch);
+      return off;
+    };
+    const dark = silhouette(kraftBack ? '#5E4B36' : '#4A3828');
+    const ringN = isMobileTex ? 8 : 12; // 手机少采样，只影响贴图生成一次
+    g.globalAlpha = 0.62;
+    for (let a = 0; a < ringN; a++) {
+      const ang = (a / ringN) * Math.PI * 2;
+      g.drawImage(dark, Math.cos(ang) * 2.4, Math.sin(ang) * 2.4);
     }
-    og.drawImage(img, pad, pad, iw, ih);
-    og.restore();
-    og.globalCompositeOperation = 'source-in';
-    og.fillStyle = kraftBack ? '#EFE6D4' : '#FAF5E8';
-    og.fillRect(0, 0, cw, ch);
-
-    const rad = 5.5;
-    for (let a = 0; a < 12; a++) {
-      const ang = (a / 12) * Math.PI * 2;
-      g.drawImage(off, Math.cos(ang) * rad, Math.sin(ang) * rad);
+    g.globalAlpha = 1;
+    if (!kraftBack) {
+      const lit = silhouette('#FFF8E6');
+      g.globalAlpha = 0.82;
+      for (const [dx, dy] of [[-1.7, -1.7], [-2.1, 0], [0, -2.1], [-1.7, 1], [1, -1.7]]) g.drawImage(lit, dx, dy);
+      g.globalAlpha = 1;
     }
   }
 
@@ -293,7 +324,7 @@ export function createInteractive3DMap({
   const camera = new THREE.PerspectiveCamera(40, initView.w / Math.max(1, initView.h), 0.2, 420);
   const simCamera = new THREE.PerspectiveCamera(40, initView.w / Math.max(1, initView.h), 0.2, 420);
 
-  const hemi = new THREE.HemisphereLight('#FFFDF8', '#DDD1BC', 1.24);
+  const hemi = new THREE.HemisphereLight('#FFF9EE', '#E2C7A3', 1.24);
   scene.add(hemi);
 
   const keyLight = new THREE.DirectionalLight('#FFF7E6', 1.38);
@@ -309,7 +340,7 @@ export function createInteractive3DMap({
   keyLight.shadow.bias = -0.0005;
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight('#DAEBE6', 0.44);
+  const fillLight = new THREE.DirectionalLight('#F2D5B4', 0.44);
   fillLight.position.set(18, 15, -14);
   scene.add(fillLight);
 
@@ -611,8 +642,8 @@ export function createInteractive3DMap({
     img.decoding = 'async';
     img.onload = () => {
       images[item.imgKey] = img;
-      const frontBuilt = buildLazyDieCutTexture(THREE, img, { rim: true, kraftBack: false }, maxAniso);
-      const backBuilt = buildLazyDieCutTexture(THREE, img, { rim: true, kraftBack: true, flipX: true }, maxAniso);
+      const frontBuilt = buildLazyDieCutTexture(THREE, img, { rim: true, kraftBack: false }, maxAniso, isMobile);
+      const backBuilt = buildLazyDieCutTexture(THREE, img, { rim: true, kraftBack: true, flipX: true }, maxAniso, isMobile);
       attachStandeeMeshes(item, frontBuilt.tex, backBuilt.tex, frontBuilt.aspect);
     };
     img.onerror = () => {
@@ -656,6 +687,22 @@ export function createInteractive3DMap({
     dotMesh.visible = false;
     scene.add(dotMesh);
 
+    // 接触暗影：贴地一小块暖褐软影，挂在 root（不随铰链翻转），随立绘缩放
+    const contactGeo = new THREE.PlaneGeometry(1.0 * heightScale, 0.56 * heightScale);
+    contactGeo.rotateX(-Math.PI / 2);
+    const contact = new THREE.Mesh(contactGeo, new THREE.MeshBasicMaterial({
+      map: getContactShadowTexture(THREE),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }));
+    contact.position.set(0, 0.035, 0.05);
+    contact.renderOrder = 2;
+    root.add(contact);
+
     const hingeGroup = new THREE.Group();
     hingeGroup.rotation.x = -Math.PI * 0.48;
     root.add(hingeGroup);
@@ -690,7 +737,10 @@ export function createInteractive3DMap({
       frontMesh: null,
       frontMat: null,
       texState: lazy ? 'lazy' : 'ready',
-      flap: new PopSpring(155, 16.5),
+      flap: new PopSpring(155, 13.5), // 阻尼比≈0.54：过冲约 13%，再抖 2-3 下（原 16.5 仅过冲约 6%）
+      popDelay: 0,
+      wasWant: false,
+      contact,
       isShown: false,
       hop: 0,
       phase: Math.random() * Math.PI * 2,
@@ -1723,9 +1773,25 @@ export function createInteractive3DMap({
     // Step 3: 驱动 76 处立绘弹簧物理 + 收集已站起立绘的防重叠浮签
     projectedStandees.length = 0;
 
+    let popNear = Infinity;
+    let popFar = 0;
+    for (const st of standees) {
+      if (!acceptedSet.has(st.id) || st.wasWant) continue;
+      const dN = Math.hypot(camera.position.x - st.wx, camera.position.z - st.wz);
+      if (dN < popNear) popNear = dN;
+      if (dN > popFar) popFar = dN;
+    }
+
     for (const st of standees) {
       const wantPop = acceptedSet.has(st.id) && st.texState === 'ready';
-      st.flap.target = wantPop ? 1.0 : 0.0;
+      // 弹起错开 0.05-0.1 秒：离镜头近的先起，远的后起（只在刚被接受那一帧定一次）
+      if (wantPop && !st.wasWant) {
+        const dN = Math.hypot(camera.position.x - st.wx, camera.position.z - st.wz);
+        st.popDelay = 0.05 + 0.05 * clamp((dN - popNear) / Math.max(1, popFar - popNear), 0, 1);
+      }
+      st.wasWant = wantPop;
+      if (wantPop && st.popDelay > 0) st.popDelay -= dt;
+      st.flap.target = wantPop && st.popDelay <= 0 ? 1.0 : 0.0;
       const p = clamp(st.flap.step(dt), 0, 1.15);
 
       const vis = p > 0.03 && st.texState === 'ready';
@@ -1733,7 +1799,7 @@ export function createInteractive3DMap({
       if (!vis) continue;
 
       const breath = Math.sin(time * 1.85 + st.phase) * 0.02 * p;
-      st.hingeGroup.rotation.x = lerp(-Math.PI * 0.48, 0, clamp(p, 0, 1)) + breath;
+      st.hingeGroup.rotation.x = lerp(-Math.PI * 0.48, 0, Math.min(p, 1)) + Math.max(0, p - 1) * 0.9 + breath; // p>1 的过冲让纸牌向前多倒一点再弹回
 
       const faceYaw = Math.atan2(camera.position.x - st.wx, Math.max(2.0, camera.position.z - st.wz));
       st.root.rotation.y = clamp(faceYaw * 0.34, -0.32, 0.32);
@@ -1749,6 +1815,8 @@ export function createInteractive3DMap({
       st.scaleGroup.scale.setScalar(sc);
       st.root.position.y = st.wy + st.hop * 0.24 * worldScale;
       st.tabMesh.material.opacity = clamp(p * 0.78, 0, 0.76);
+      st.contact.material.opacity = clamp(p, 0, 1) * 0.9;
+      st.contact.scale.setScalar(sc * (1 + Math.max(0, p - 1) * 0.5));
 
       if (p > 0.56) {
         projV.set(st.wx, st.wy + st.baseH * sc + 0.14 * worldScale, st.wz).project(camera);
@@ -1899,6 +1967,7 @@ export function createInteractive3DMap({
       totalStandees: standees.length,
       readyStandees: standees.filter((s) => s.texState === 'ready').length,
       activeStandees: standees.filter((s) => s.isShown).length,
+      render: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles },
     }),
   };
 }
