@@ -548,6 +548,7 @@ export function createMapView({
     // 3b) 湖名纸签：避开立绘签和已落位的湖签，试几个纵向偏移，仍碰则不显
     const lakeBoxes = chosen.map((c) => ({ l: c.sx - c.w / 2, r: c.sx + c.w / 2, t: c.sy - 40, b: c.sy }));
     // 立绘屏幕框也当障碍：湖签不压在独秀峰等立绘图面上
+    const lakeLabelBoxes = lakeBoxes.slice(); // 仅签：立绘全占湖面时的兜底（签层在 3D 画布之上，压在立绘上仍可见）
     for (const s of standees) if (s.box) lakeBoxes.push({ l: s.box.sx - s.box.w * 0.4, r: s.box.sx + s.box.w * 0.4, t: s.box.sy - s.box.h * 0.4, b: s.box.sy + s.box.h * 0.4 });
     for (let i = 0; i < waterEls.length; i++) {
       const el = waterEls[i];
@@ -556,17 +557,21 @@ export function createMapView({
       if (!w) { el.style.opacity = '0'; continue; }
       const bw = el.textContent.length * 12 + 20;
       let put = null;
-      // 主锚点先试；被立绘/其他签占住时，换同一湖面内的备选锚点
-      for (const a of [w, ...(w.alts || [])]) {
-        if (!a.visible || a.sx < 40 || a.sx > rightLimit - 40 || a.sy < 96 || a.sy > vh - 120) continue;
-        for (const dy of [0, -22, 22, -44, 44]) {
-          const box = { l: a.sx - bw / 2, r: a.sx + bw / 2, t: a.sy + dy - 11, b: a.sy + dy + 11 };
-          if (!lakeBoxes.some((k) => box.l < k.r + 12 && box.r > k.l - 12 && box.t < k.b + 12 && box.b > k.t - 12)) { put = { box, dy, a }; break; }
+      // 主锚点先试；被立绘/其他签占住时，换同一湖面内的备选锚点；全被立绘占住时退而只避开其他签
+      for (const obstacles of (w.alts && w.alts.length ? [lakeBoxes, lakeLabelBoxes] : [lakeBoxes])) { // 兜底仅给有备选锚点的桂湖
+        for (const a of [w, ...(w.alts || [])]) {
+          if (!a.visible || a.sx < 40 || a.sx > rightLimit - 40 || a.sy < 96 || a.sy > vh - 120) continue;
+          for (const dy of [0, -22, 22, -44, 44]) {
+            const box = { l: a.sx - bw / 2, r: a.sx + bw / 2, t: a.sy + dy - 11, b: a.sy + dy + 11 };
+            if (!obstacles.some((k) => box.l < k.r + 12 && box.r > k.l - 12 && box.t < k.b + 12 && box.b > k.t - 12)) { put = { box, dy, a }; break; }
+          }
+          if (put) break;
         }
         if (put) break;
       }
       if (!put) { el.style.opacity = '0'; continue; }
       lakeBoxes.push(put.box);
+      lakeLabelBoxes.push(put.box);
       el.style.transform = `translate3d(${put.a.sx.toFixed(1)}px, ${(put.a.sy + put.dy).toFixed(1)}px, 0) translate(-50%, -50%)`;
       el.style.opacity = '1';
     }
