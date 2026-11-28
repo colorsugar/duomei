@@ -90,7 +90,7 @@ export function createMapView({
       <!-- 1) 实时 3D->2D 投影层：水系题字 + 12 乡镇微签 + 靠近弹起立绘的防重叠纸签 -->
       <div class="lc-proj-layer" aria-label="灵川十二乡镇与立体纸雕标注">
         ${WATER_LABELS.map((w, i) => `
-          <span class="lc-water-lbl" data-water-idx="${i}" aria-hidden="true">${w.text}</span>
+          <span class="lc-water-lbl${w.text.endsWith('湖') ? ' is-lake' : ''}" data-water-idx="${i}" aria-hidden="true">${w.text}</span>
         `).join('')}
 
         ${TOWNSHIPS.map((t) => {
@@ -517,6 +517,7 @@ export function createMapView({
     for (let i = 0; i < waterEls.length; i++) {
       const w = waters[i];
       const el = waterEls[i];
+      if (el.classList.contains('is-lake')) continue; // 湖名纸签在下方与立绘签一并避让
       if (!w || !w.visible || w.sx < 24 || w.sx > rightLimit - 24 || w.sy < 80 || w.sy > vh - 110) {
         el.style.opacity = '0';
       } else {
@@ -542,6 +543,25 @@ export function createMapView({
         }
         if (!blocked) chosen.push({ ...s, w: estW });
       }
+    }
+
+    // 3b) 湖名纸签：避开立绘签和已落位的湖签，试几个纵向偏移，仍碰则不显
+    const lakeBoxes = chosen.map((c) => ({ l: c.sx - c.w / 2, r: c.sx + c.w / 2, t: c.sy - 40, b: c.sy }));
+    for (let i = 0; i < waterEls.length; i++) {
+      const el = waterEls[i];
+      if (!el.classList.contains('is-lake')) continue;
+      const w = waters[i];
+      if (!w || !w.visible || w.sx < 40 || w.sx > rightLimit - 40 || w.sy < 96 || w.sy > vh - 120) { el.style.opacity = '0'; continue; }
+      const bw = el.textContent.length * 14 + 22;
+      let put = null;
+      for (const dy of [0, -26, 26, -52, 52]) {
+        const box = { l: w.sx - bw / 2, r: w.sx + bw / 2, t: w.sy + dy - 12, b: w.sy + dy + 12 };
+        if (!lakeBoxes.some((k) => box.l < k.r + 3 && box.r > k.l - 3 && box.t < k.b + 3 && box.b > k.t - 3)) { put = { box, dy }; break; }
+      }
+      if (!put) { el.style.opacity = '0'; continue; }
+      lakeBoxes.push(put.box);
+      el.style.transform = `translate3d(${w.sx.toFixed(1)}px, ${(w.sy + put.dy).toFixed(1)}px, 0) translate(-50%, -50%)`;
+      el.style.opacity = '1';
     }
 
     for (let i = 0; i < standeeSlots.length; i++) {
