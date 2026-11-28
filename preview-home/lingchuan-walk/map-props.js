@@ -575,6 +575,62 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
       }
     }
 
+    // 灵川各境再补一轮（z12-z20 近景别太空）：更多成团村房（house/woodhouse 带夜间窗灯）、
+    // 竹林/树丛、田埂散树。独立随机序列，不挪动已有树屋；落在有林或低地格上（避水），
+    // 房与树各自按小格限量，避开立绘（blocked 圈加宽）和区名标签；手机减半。
+    {
+      const r2 = mulberry32(450325);
+      const occ2 = new Map();
+      const room2 = (x, z, t, cap) => {
+        const k = `${t}${Math.floor(x / 0.1)},${Math.floor(z / 0.1)}`;
+        const c = occ2.get(k) || 0;
+        if (c >= cap) return false;
+        occ2.set(k, c + 1);
+        return true;
+      };
+      const ok2 = (x, z) => !blocked(x, z, 0.8) && landAt(x, z);
+      const ring = (c, rmin, rspan) => {
+        const a = r2() * Math.PI * 2;
+        const rr = rmin + Math.sqrt(r2()) * rspan;
+        return [c.x + Math.cos(a) * rr, c.z + Math.sin(a) * rr * 0.8];
+      };
+      for (const r of REALMS) {
+        if (!LC.has(r.id)) continue;
+        const c = lonLatToWorld(r.lon, r.lat);
+        const tb = REALM_TREES[r.id] || REALM_TREES.lingtian;
+        const hk = REALM_HOUSE[r.id] || 'house';
+        // 村团：4-6 间挤在一小团里，团旁一两棵树
+        for (let h = 0, nh = Math.round(18 * mobL); h < nh; h++) {
+          const [hx, hz] = ring(c, 0.15, 1.3);
+          for (let k = 0, n = 4 + Math.floor(r2() * 3); k < n; k++) {
+            const x = hx + (r2() - 0.5) * 0.28;
+            const z = hz + (r2() - 0.5) * 0.22;
+            if (ok2(x, z) && room2(x, z, 'h', 3)) push(hk, x, z, 0.2 + r2() * 0.06, (r2() - 0.5) * 0.6, r2() < 0.5);
+          }
+          for (let k = 0; k < 2; k++) {
+            const x = hx + (r2() - 0.5) * 0.4;
+            const z = hz + (r2() - 0.5) * 0.3;
+            if (ok2(x, z) && room2(x, z, 't', 2)) push(pickKind(tb, r2()), x, z, 0.32 + r2() * 0.12, 0, r2() < 0.5);
+          }
+        }
+        // 竹林：6-8 株竹成一丛；树丛：5 棵
+        for (let g = 0, ng = Math.round(14 * mobL); g < ng; g++) {
+          const [gx, gz] = ring(c, 0.15, 1.5);
+          const bamboo = g % 2 === 0;
+          for (let k = 0, n = bamboo ? 6 + Math.floor(r2() * 3) : 5; k < n; k++) {
+            const x = gx + (r2() - 0.5) * 0.22;
+            const z = gz + (r2() - 0.5) * 0.18;
+            if (ok2(x, z) && room2(x, z, 't', 6)) push(bamboo ? 'bamboo' : pickKind(tb, r2()), x, z, 0.3 + r2() * 0.12, (r2() - 0.5) * 0.3, r2() < 0.5);
+          }
+        }
+        // 田埂散树：整片稀疏撒开
+        for (let k = 0, n = Math.round(90 * mobL); k < n; k++) {
+          const [x, z] = ring(c, 0.15, 1.7);
+          if (ok2(x, z) && room2(x, z, 't', 2)) push(pickKind(tb, r2()), x, z, 0.3 + r2() * 0.12, 0, r2() < 0.5);
+        }
+      }
+    }
+
     if (data.city) {
       // 独立随机序列，不影响灵川等地已有树屋的位置
       const rc = mulberry32(450300);
