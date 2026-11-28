@@ -37,6 +37,17 @@ const HD_PATCHES = {
   daxu: { lon: [110.415544, 110.427456], lat: [25.18161, 25.19239] },
   jiangtou: { lon: [110.260622, 110.270578], lat: [25.530308, 25.539291] },
 };
+// 灵川乡镇中景（img/map/city-mid.json，scripts/build-town-mid.py 生成，重跑要同步）：约 6km 一块，约 2.9 m/像素，等高线+田块+水系+路；
+// 700m 的小块在 z12 只占屏幕一角，周围就是全县 30m 底图的糊块，所以每镇再铺一张大的垫底（小块仍盖在上面）
+const MID_PATCHES = {
+  lingtian: { lon: [110.442481, 110.502119], lat: [25.317148, 25.371046] },
+  lcz: { lon: [110.291864, 110.351536], lat: [25.383048, 25.436946] },
+  daxu: { lon: [110.391719, 110.451281], lat: [25.160048, 25.213946] },
+  jiangtou: { lon: [110.235733, 110.295467], lat: [25.507848, 25.561746] },
+};
+const MID_LIFT = 0.085; // 山地起伏大，叠层网格比地形粗，抬高一点才不被地形戳穿
+const MID_ZOOM_A = 4.5;
+const MID_ZOOM_B = 6.5;
 const HD_ZOOM_A = 6.5;
 const HD_ZOOM_B = 9;
 const XB_LL = [110.2915, 25.2701]; // 象鼻山（同 map-city.js 立绘坐标）
@@ -309,38 +320,44 @@ export function createStreetBlock({ THREE, scene, lonLatToWorld, sampleElevation
   }
 
   // ---------------- 重点小块高清图 ----------------
-  const hd = Object.entries(HD_PATCHES).map(([name, r]) => {
+  const mkPatch = (name, r, mid) => {
     const a = lonLatToWorld(r.lon[0], r.lat[1]);
     const b = lonLatToWorld(r.lon[1], r.lat[0]);
-    return { name, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2, hw: Math.abs(b.x - a.x) / 2, hd: Math.abs(b.z - a.z) / 2, mesh: null, loading: false, alpha: 0 };
-  });
+    return { name, mid, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2, hw: Math.abs(b.x - a.x) / 2, hd: Math.abs(b.z - a.z) / 2, mesh: null, loading: false, alpha: 0 };
+  };
+  const hd = [
+    ...Object.entries(MID_PATCHES).map(([n, r]) => mkPatch(n, r, true)),
+    ...Object.entries(HD_PATCHES).map(([n, r]) => mkPatch(n, r, false)),
+  ];
 
   function hdK(p, tx, tz, zoom) {
     const d = Math.max(Math.abs(tx - p.cx) / p.hw, Math.abs(tz - p.cz) / p.hd);
-    return smoothstep(1.5, 0.9, d) * smoothstep(HD_ZOOM_A, HD_ZOOM_B, zoom);
+    return p.mid
+      ? smoothstep(1.1, 0.85, d) * smoothstep(MID_ZOOM_A, MID_ZOOM_B, zoom)
+      : smoothstep(1.5, 0.9, d) * smoothstep(HD_ZOOM_A, HD_ZOOM_B, zoom);
   }
 
   function hdHeights(p) {
     const arr = p.mesh.geometry.attributes.position;
-    for (let i = 0; i < arr.count; i++) arr.setY(i, sampleElevation(p.cx + arr.getX(i), p.cz + arr.getZ(i)) + CORE_LIFT);
+    for (let i = 0; i < arr.count; i++) arr.setY(i, sampleElevation(p.cx + arr.getX(i), p.cz + arr.getZ(i)) + (p.mid ? MID_LIFT : CORE_LIFT));
     arr.needsUpdate = true;
   }
 
   function loadHd(p) {
     p.loading = true;
-    new THREE.TextureLoader().load(`./img/map/city-hd-${p.name}-${isMobile ? 'm' : 'l'}.webp`, (tex) => {
+    new THREE.TextureLoader().load(`./img/map/city-${p.mid ? 'mid' : 'hd'}-${p.name}-${isMobile ? 'm' : 'l'}.webp`, (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
-      const geo = new THREE.PlaneGeometry(p.hw * 2, p.hd * 2, 24, 24);
+      const geo = new THREE.PlaneGeometry(p.hw * 2, p.hd * 2, p.mid ? 160 : 24, p.mid ? 160 : 24);
       geo.rotateX(-Math.PI / 2);
       const m = new THREE.MeshLambertMaterial({
         map: tex, transparent: true, opacity: 0, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+        polygonOffset: true, polygonOffsetFactor: p.mid ? -3 : -5, polygonOffsetUnits: p.mid ? -3 : -5,
       });
       p.mesh = new THREE.Mesh(geo, m);
       p.mesh.position.set(p.cx, 0, p.cz);
       p.mesh.frustumCulled = false;
-      p.mesh.renderOrder = 2;
+      p.mesh.renderOrder = p.mid ? 1.5 : 2;
       p.mesh.receiveShadow = true;
       p.mesh.visible = false;
       scene.add(p.mesh);
@@ -431,7 +448,7 @@ export function createStreetBlock({ THREE, scene, lonLatToWorld, sampleElevation
       if (k > 0.01 && !p.mesh && !p.loading) loadHd(p);
       p.alpha += (k - p.alpha) * 0.2;
       if (p.mesh) {
-        p.mesh.material.opacity = p.alpha;
+        p.mesh.material.opacity = p.alpha * (!p.mid && MID_PATCHES[p.name] ? 0.6 : 1); // 灵川小块叠在中景上，半透明让两层融在一起
         p.mesh.visible = p.alpha > 0.02;
       }
     }

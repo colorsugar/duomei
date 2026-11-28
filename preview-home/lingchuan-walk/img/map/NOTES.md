@@ -43,3 +43,19 @@
 
 按目录：`storybook/img` 4.96 MB（28 张）、`img` 3.19 MB（36 张）、`f` 1.19 MB（8 个）、three 0.41 MB。手机瘦身前 94 个请求、6.12 MB（用 `img/m/` 小图，本次没动）。
 做法见手册；清单可用 `scripts/recompress-firstscreen.py <请求清单>` 重跑。
+
+## I2：#267 灵川高清图在 lingtian z12 看不到（2026-11-29）
+### 诊断（线上 duomei.site，chromium 1440，flyToTown('lingtian', z)）
+- 图有下载：`city-hd-lingtian-l.webp` 200，37536 字节；getState 无报错。
+- 图覆盖机位：灵田镇 110.4723/25.3441 在范围 lon 110.46733-110.47727、lat 25.3396-25.3486 之内。
+- 没被地形盖住：z20 能在走牌灯立绘下看到那块浅色小路。
+- 真正原因：小块只有约 700m 见方。z12 屏幕比例尺 500 米≈85 像素，一屏约 6km；z20 一屏仍约 3.5km（200 米≈57 像素）。
+  小块在屏幕上只有 120-200 像素宽，一半被立绘挡住，四周全是全县 30m/像素底图的橙色糊块。
+- 不是层级问题：HD_ZOOM_A/B 6.5/9，z12 已完全显示。
+### 做法
+- 每镇再烘一张约 6km 的「中景」叠层 `city-mid-<名>-{l,m}.webp`（2.9 m/像素）：DEM 山影与等高线、平地田块、OSM 的路/水/房、村团（place 点）。同市区配色。
+- 生成：`python3.13 scripts/build-town-mid.py`（数据 ~/.gb/city-core/raw-mid-<名>.json，DEM ~/.gb/lingchuan-dem-cache/dem_z12.npz）。范围写在 `city-mid.json`，同步到 map-street.js 的 `MID_PATCHES`。
+- 只在镜头靠近该镇且 zoom>4.5 才下载；首屏不变。
+- 山地起伏大，叠层网格抬高 MID_LIFT=0.085 才不被地形戳穿（市区块是 0.009）。
+- 原 700m 小块在中景上改半透明 0.6，让两层融合。
+- 新增体积：桌面约 582KB，手机约 210KB。
