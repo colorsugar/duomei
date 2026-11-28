@@ -330,7 +330,35 @@ const CITY_TREES = { guihua: 5, banyan: 2, round: 3, orange: 1 };
 const CITY_HOUSES = { apt: 4, shop: 3, house: 3 };
 const REALM_HOUSE = { lantian: 'woodhouse', dajing: 'woodhouse', gongping: 'woodhouse', longsheng: 'woodhouse' };
 
-export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, standees, isMobile, mapW, mapD, maxAniso }) {
+// 夜晚窗灯：只画窗，R 通道 = 每扇窗自己的点亮先后（0..1），G 通道 = 窗的遮罩
+const WINDOWS = {
+  apt: () => {
+    const r = [];
+    for (let y = 52; y < 140; y += 18) for (let x = 52; x < 90; x += 15) r.push([x, y, 9, 11]);
+    return r;
+  },
+  shop: () => [[30, 82, 14, 18], [54, 82, 14, 18], [78, 82, 14, 18], [25, 115, 10, 10], [93, 115, 10, 10]],
+  house: () => [[36, 100, 12, 10], [80, 100, 12, 10]],
+};
+function windowTexture(THREE, kind, seed) {
+  const c = document.createElement('canvas');
+  c.width = TEX_W;
+  c.height = TEX_H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, TEX_W, TEX_H);
+  const r = mulberry32(seed);
+  for (const [x, y, w, h] of WINDOWS[kind]()) {
+    g.fillStyle = `rgb(${Math.floor(r() * 255)},255,0)`;
+    g.fillRect(x, y, w, h);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, standees, isMobile, mapW, mapD, maxAniso, nightU = { value: 0 } }) {
   const group = new THREE.Group();
   group.name = 'lc-props';
   scene.add(group);
@@ -358,6 +386,27 @@ export function createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, s
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(4, maxAniso || 1);
     mats[k] = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+    if (WINDOWS[k]) {
+      const winTex = windowTexture(THREE, k, 31 + k.length);
+      const m = mats[k];
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uNight = nightU;
+        sh.uniforms.uWinMap = { value: winTex };
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float vWinPh;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvWinPh = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vWinPh;\nuniform float uNight;\nuniform sampler2D uWinMap;')
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{
+  vec4 w = texture2D(uWinMap, vMapUv);
+  float thr = 0.05 + fract(w.r + vWinPh) * 0.95;
+  float lit = smoothstep(thr, thr + 0.1, uNight * 1.08) * step(0.5, w.g);
+  totalEmissiveRadiance += vec3(1.0, 0.78, 0.42) * lit * 1.5;
+}`);
+      };
+      m.customProgramCacheKey = () => 'lc-props-win-v1';
+    }
   }
 
   const avoid = [];

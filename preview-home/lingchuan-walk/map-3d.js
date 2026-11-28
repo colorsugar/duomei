@@ -836,7 +836,7 @@ export function createInteractive3DMap({
   atmo.buildDecor(standees);
 
   // 纸艺小景：满山剪纸树 + 真实村落小屋（按十二境换树种）
-  const props = createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, standees, isMobile, mapW: MAP_W, mapD: MAP_D, maxAniso });
+  const props = createMapProps({ THREE, scene, lonLatToWorld, sampleElevation, standees, isMobile, mapW: MAP_W, mapD: MAP_D, maxAniso, nightU: atmo.nightU });
 
   // 县区高光：城区与十县用自身边界，灵川各乡镇统一圈灵川县
   const townById = new Map(TOWNSHIPS.map((t) => [t.id, t]));
