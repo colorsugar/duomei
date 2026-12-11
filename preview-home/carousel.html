@@ -71,7 +71,7 @@ section{position:relative;height:100vh;min-height:600px;overflow:hidden;user-sel
  .c-sub{font-size:10.5px}
  .strip{left:0;right:0;padding:4px 18px;height:7.5vh;bottom:calc(9vh + env(safe-area-inset-bottom))}
  .all{padding:6px 11px;font-size:10.5px}
- .strip-acts{gap:6px;position:sticky;right:0}
+ .strip-acts{gap:6px;position:static}
  #ov{padding:7vh 18px 4vh}#ov .g{grid-template-columns:repeat(2,1fr);gap:14px}#ov h4{font-size:17px}
 }
 .uc img,.th img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
@@ -88,9 +88,23 @@ section.book .side .sec,section.plate .side .sec{display:none}
 .th.book{aspect-ratio:1100/1684}.th.plate{aspect-ratio:16/10}
 @media(max-width:700px){#ov .g.book{grid-template-columns:repeat(2,1fr)}#ov .g.plate{grid-template-columns:1fr}.th.plate{aspect-ratio:5/4}.hd .gk{margin-left:8px}}
 .emb section{background:transparent!important;min-height:0!important;height:100vh!important}.emb body,html.emb{background:transparent!important;height:100%;overflow:hidden}.emb .hd{display:none}
+.emb .strip{z-index:10}
+.emb .vD .st{top:0;height:40vh}
+.emb .vD .side{top:41.5vh}
+.emb .vD .side .pg{margin:5px auto 7px}
+.emb .vD .side h3{margin:5px 0 2px}
+.emb .vD .side p{margin-top:4px;line-height:1.65}
+.emb .vD .c-acts{margin-top:8px}
+.emb .vD .strip{bottom:2vh;height:11.5vh}
+.emb .vA .st{top:6vh;bottom:22vh}
+.emb .vA .side{top:10vh;width:28vw}
+.emb .vA .strip{bottom:3vh;height:11vh}
+.emb .vE .st{top:8vh;height:42vh}
+.emb .vE .side{top:52vh}
+.emb .vE .strip{bottom:6vh}
 @media(max-width:700px){
- .emb .vD .st{top:2.5vh;height:38.5vh}.emb .vD .side{top:42.5vh}.emb .vD .strip{bottom:2vh;height:11vh}
- .emb .vA .st{top:3vh;height:38vh}.emb .vA .side{top:43vh}.emb .vA .strip{bottom:2vh;height:10.5vh}
+ .emb .vD .st{top:2.5vh;height:38.5vh;bottom:auto}.emb .vD .side{top:42.5vh;width:auto}.emb .vD .strip{bottom:2vh;height:11vh}
+ .emb .vA .st{top:3vh;height:38vh;bottom:auto}.emb .vA .side{top:42.5vh;width:auto}.emb .vA .strip{bottom:2vh;height:10.5vh}
 }
 </style></head><body>
 <div id="secs"></div>
@@ -101,7 +115,7 @@ const now=()=>window.__clock!=null?window.__clock*1000:performance.now();
 const io=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),sm=t=>t*t*(3-2*t);
 const local=s=>'img/car/'+s.split('/').pop();const MOBQ=()=>innerWidth<700;
 function driver(el,n,dur,trans,draw){let i=0,t0=now(),tr=null,drag=null;
- const go=to=>{to=((to%n)+n)%n;if(tr||to===i)return;const f=(to-i+n)%n;tr={from:i,to,s:now(),d:f<=n/2?1:-1,steps:f<=n/2?f:n-f}};
+ const go=to=>{to=((to%n)+n)%n;if(tr){if(to===tr.to)return;i=tr.to;tr=null}if(to===i)return;const f=(to-i+n)%n;tr={from:i,to,s:now(),d:f<=n/2?1:-1,steps:f<=n/2?f:n-f};t0=now()};
  const startD=(x,y,id,isT)=>{drag={x,y,dx:0,dy:0,axis:null,id,isT}};
  const moveD=(x,y,e)=>{if(!drag)return;drag.dx=x-drag.x;drag.dy=y-drag.y;
   if(!drag.axis&&Math.hypot(drag.dx,drag.dy)>7){drag.axis=Math.abs(drag.dx)>=Math.abs(drag.dy)*0.95?'x':'y';if(drag.axis==='x'&&!drag.isT&&drag.id!=null)try{el.setPointerCapture(drag.id)}catch(_){}}
@@ -130,19 +144,26 @@ function itemRoute(secName,d,k){
  if(secName==='故语')return SITE+(GUYU_ROUTES[k]||d.href||'/guyu');
  if(secName==='大陆')return SITE+'/dalu';
  const t=d.title||'';
+ if(d.href&&d.href.startsWith('/honglou/ce'))return SITE+'/honglou/ce/';
+ if(t.includes('紅樓夢影')||d.href==='/honglou/'||d.href==='/hongloumeng-ying')return SITE+'/honglou/';
  if(t.includes('沿水看桂林'))return SITE+'/yunyou-map';
- if(t.includes('紅樓夢影'))return SITE+'/honglou/';
  if(t.includes('诗语江南'))return SITE+'/jiangnan';
  if(t.includes('夏日小院'))return SITE+'/xiaoyuan';
  return SITE+(d.href||'/');
 }
-function itemLabel(secName){return secName==='故语'?'翻开这一本 →':secName==='大陆'?'进入奇幻大陆 →':'开始云游 →'}
-function chrome(sec,G,onGo){const D=G.items;const side=document.createElement('div');side.className='side';side.innerHTML=`<div class="cnt"><b></b>/ ${P(D.length)}</div><span class="sec"></span><div class="pg"><i></i></div><h3></h3><div class="kk"></div><p></p><div class="c-acts"><a class="c-cta" target="_top" rel="noopener">${itemLabel(G.name)}</a><a class="c-sub" target="_top" rel="noopener" style="display:none"></a></div>`;sec.append(side);
+function itemLabel(secName,d){
+ if(secName==='故语')return '翻开这一本 →';
+ if(secName==='大陆')return '进入奇幻大陆 →';
+ if(d&&d.href&&d.href.startsWith('/honglou/ce'))return '直接开读 →';
+ if(d&&(d.href==='/honglou/'||d.href==='/hongloumeng-ying'))return '进入 3D 游园 →';
+ return '开始云游 →';
+}
+function chrome(sec,G,onGo){const D=G.items;const side=document.createElement('div');side.className='side';side.innerHTML=`<div class="cnt"><b></b>/ ${P(D.length)}</div><span class="sec"></span><div class="pg"><i></i></div><h3></h3><div class="kk"></div><p></p><div class="c-acts"><a class="c-cta" target="_top" rel="noopener">${itemLabel(G.name,D[0])}</a><a class="c-sub" target="_top" rel="noopener" style="display:none"></a></div>`;sec.append(side);
  const strip=document.createElement('div');strip.className='strip';strip.innerHTML=D.map((d,k)=>`<div class="th ${G.kind}" data-k="${k}" title="${d.title}"><img src="${local(d.src)}" alt="${d.title}"></div>`).join('')+`<div class="strip-acts"><button class="all ov-btn" type="button">全部${G.name} · ${P(D.length)}</button></div>`;sec.append(strip);
- const TH=[...strip.querySelectorAll('.th')];TH.forEach(t=>t.onclick=()=>onGo(+t.dataset.k));strip.querySelector('.ov-btn').onclick=()=>openAll(G,onGo);
+ const TH=[...strip.querySelectorAll('.th')];TH.forEach(t=>t.onclick=()=>{window.__paused=false;onGo(+t.dataset.k);window.__frame&&window.__frame()});strip.querySelector('.ov-btn').onclick=()=>{window.__paused=false;openAll(G,k=>{window.__paused=false;onGo(k);window.__frame&&window.__frame()})};
  const cta=side.querySelector('.c-cta'),sub=side.querySelector('.c-sub');
  let last=-1;return(k,prog)=>{side.querySelector('.pg i').style.transform=`scaleX(${prog})`;if(k===last)return;last=k;const d=D[k];side.querySelector('.cnt b').textContent=P(k+1);side.querySelector('h3').textContent=d.title;side.querySelector('.kk').textContent=d.kicker;side.querySelector('p').textContent=d.desc;
-  cta.href=itemRoute(G.name,d,k);
+  cta.href=itemRoute(G.name,d,k);cta.textContent=itemLabel(G.name,d);
   if(G.name==='故语'){sub.style.display='inline-flex';sub.href=SITE+'/guyu';sub.textContent='故语书架 →'}
   else if(G.name==='大陆'&&d.href&&d.href!=='/dalu'){sub.style.display='inline-flex';sub.href=SITE+d.href;sub.textContent='查看立体图 →'}else{sub.style.display='none'}
   TH.forEach((t,j)=>t.classList.toggle('on',j===k));const a=TH[k];strip.scrollTo?.({left:a.offsetLeft-strip.clientWidth/2+a.offsetWidth/2,behavior:'smooth'})}}
@@ -240,7 +261,7 @@ function mkA(sec,G){const N=G.items.length,sa=sec.querySelector('.st');sa.innerH
   if(tr){const R=Math.hypot(W,H)*.6;const path=sc=>{cx.beginPath();blobs.forEach(([x,y,d],k)=>{const t=io(cl((p-d)/(1-d)));if(t>0)blob(x*W,y*H,t*R*sc,k*3.1+p*2)})};
    cx.save();path(1.07);if(!MOBQ())cx.filter='blur(14px)';cx.fillStyle=`rgba(28,25,22,${(MOBQ()?.26:.5)*(1-p*.6)})`;cx.fill();cx.restore();
    cx.save();path(1);cx.clip();cx.fillStyle='#F3EEE6';cx.fillRect(0,0,W,H);if(!MOBQ())cx.filter=`saturate(${.35+.65*p})`;comp(tr.to,1.03-.03*p,dpr);cx.restore()}
-  U(tr&&p>.5?tr.to:i,tr?1:hold)});return DA}
+  U(tr?tr.to:i,tr?1:hold)});return DA}
 function mkE(sec,G){const N=G.items.length,se=sec.querySelector('.st');se.innerHTML='<div class="fr"><div class="shd"></div></div>';const fr=se.firstChild;let DE;const U=chrome(sec,G,k=>DE.go(k));let SL=[],NS=0,shown=[-1,-1];
  const build=()=>{const b=box(se,G.ca,MOBQ()?.9:.97);const EW=b.w,EH=b.h;NS=MOBQ()?8:12;fr.style.width=EW+'px';fr.style.height=EH+'px';fr.style.margin=`${-EH/2}px 0 0 ${-EW/2}px`;fr.querySelectorAll('.sl').forEach(s=>s.remove());SL=[];
   for(let j=0;j<NS;j++){const s=document.createElement('div');s.className='sl';const w=EW/NS;s.style.left=(j*w)+'px';s.style.width=(w+.6)+'px';s.innerHTML='<b></b><b></b>';s.firstChild.style.backgroundPosition=s.lastChild.style.backgroundPosition=`${-j*w}px 0`;s.firstChild.style.backgroundSize=s.lastChild.style.backgroundSize=`${EW}px ${EH}px`;fr.append(s);SL.push(s)}shown=[-1,-1]};build();addEventListener('resize',build);
@@ -250,7 +271,7 @@ function mkE(sec,G){const N=G.items.length,se=sec.querySelector('.st');se.innerH
   if(!tr){set(i,i);SL.forEach(s=>{s.style.transform=`rotateY(${dx*.05}deg)`;s.style.filter=''});fr.style.transform=`rotateY(${dx*.02}deg) scale(${1-hold*.01})`}
   else{set(tr.from,tr.to);fr.style.transform='';SL.forEach((s,j)=>{const jj=tr.d>0?j:NS-1-j;const a=io(cl((p-jj*st/4)/(1-st*(NS-1)/4)));const h=Math.sin(Math.PI*a);
     s.style.transform=`translateZ(${h*80}px) translateY(${(j%2?1:-1)*h*8}px) rotateY(${a*180*tr.d}deg)`;if(!MOBQ())s.style.filter=`brightness(${1-.32*h})`})}
-  U(tr&&p>.5?tr.to:i,tr?1:hold)});return DE}
+  U(tr?tr.to:i,tr?1:hold)});return DE}
 function mkD(sec,G){const N=G.items.length,sd=sec.querySelector('.st');sd.innerHTML='<div class="floor"></div><div class="ring"></div>';const ring=sd.lastChild;let DD;const U=chrome(sec,G,k=>DD.go(k));
  const RC=cards(ring,G);let RAD=600;
  G.onUpdate.push((k,url)=>{const img=RC[k]&&RC[k].querySelector('img');if(img)img.src=url});
@@ -271,9 +292,9 @@ function mkD(sec,G){const N=G.items.length,sd=sec.querySelector('.st');sd.innerH
  sd.addEventListener('pointercancel',e=>{if(e.pointerType==='touch')return;endR()});
  sd.addEventListener('wheel',e=>{const horiz=e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY);if(!horiz)return;e.preventDefault();tgt+=(e.deltaX||e.deltaY)>0?1:-1;idle=now()},{passive:false});
  const go=k=>{const c=((Math.round(pos)%N)+N)%N;let f=(k-c+N)%N;if(f>N/2)f-=N;tgt=Math.round(pos)+f;idle=now()};
- return{go,reset(){pos=tgt=0;idle=last=now()},frame(){const T=now(),dt=Math.min(.1,(T-last)/1000);last=T;const step=RAD*2*Math.PI/N;
+ DD={go,reset(){pos=tgt=0;idle=last=now()},frame(){const T=now(),dt=Math.min(.1,(T-last)/1000);last=T;const step=RAD*2*Math.PI/N;
   if(drag&&drag.axis==='x')pos=drag.p0-drag.dx/step;else if(!drag){if(T-idle>3200&&Math.abs(tgt-pos)<.002){tgt=Math.round(pos)+1;idle=T}pos+=(tgt-pos)*(1-Math.exp(-dt*4.2))}
   tilt+=((-5-ty*6)-tilt)*(1-Math.exp(-dt*3));ring.style.transform=`translateZ(${-RAD}px) rotateX(${tilt}deg) rotateY(${-pos*360/N}deg)`;
   RC.forEach((c,k)=>{let a=((k-pos)%N+N)%N;if(a>N/2)a-=N;const f=cl(1-Math.abs(a)/2.2);if(MOBQ()){c.style.opacity=(.48+.52*f).toFixed(3)}else{c.style.filter=`brightness(${.55+.45*f}) saturate(${.6+.4*f})`}});
-  U(((Math.round(pos)%N)+N)%N,drag?0:cl((T-idle)/3200))}}}
+  U(((Math.round(pos)%N)+N)%N,drag?0:cl((T-idle)/3200))}};return DD}
 </script></body></html>

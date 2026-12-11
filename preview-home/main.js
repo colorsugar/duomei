@@ -59,7 +59,7 @@ const cards=NOTES.map((n,i)=>{const d=document.createElement('div');d.className=
  const up=()=>{if(!d)return;window.__xjDragged=!!d.m;if(d.m){rail.classList.remove('drag');go(nearest())}d=null;setTimeout(()=>window.__xjDragged=0,120)};
  rail.addEventListener('pointerup',up);rail.addEventListener('pointercancel',up);
 })();
-$('tick').textContent=('每日一纸，把世界摊在早餐桌上 ◆ 国际 ◆ 科技 ◆ AI ◆ 日常小事 ◆ 堺与大阪本周值得去的展和祭 ◆ 2026年11月23日 星期一 ◆ ').repeat(4);
+$('tick').textContent=('每日一纸，把世界摊在早餐桌上 ◆ 国际 ◆ 科技 ◆ AI ◆ 日常小事 ◆ 堺与大阪本周值得去的展和祭 ◆ 2026年12月11日 星期五 ◆ ').repeat(4);
 ['mq0','mq1','mq2'].forEach(id=>$(id).textContent='反正有大把时光 · 来啊，快活啊 · '.repeat(6));
 Q('#ovtag .tg').forEach(l=>{l.innerHTML=[...l.textContent].map(c=>`<i>${c}</i>`).join('')});const TAGC=Q('#ovtag i');
 const WMS=[];Q('#ovwm span').forEach((s,ci)=>{const tip=s.querySelector('.tip');const sk=[...s.querySelectorAll('.sk')];sk.forEach((el,k)=>{el.style.strokeDasharray='1 1';el.style.strokeDashoffset='1';WMS.push({el,tip,len:el.getTotalLength(),t0:.06+WMS.length*.085+ci*.08,last:k===sk.length-1})})});
@@ -68,6 +68,61 @@ $('ovwm').classList.remove('ink-live');
 const TPET=[0,1,2,3,4].map(k=>{const p=document.createElement('i');p.className='tpet';p.style.setProperty('--k',k);$('ov').querySelector('.sx').append(p);return p});
 split($('masth'));split($('hl'));split($('kside'));split($('dh'));Q('.head h2').forEach(split);
 {const b=document.createElement('i');b.id='hlbar';$('hl').prepend(b)}
+// ---------- 01 早报 · 同源 /zaobao-src 每日自动同步 ----------
+(function syncLiveZaobao(){
+ const localHost=/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/i.test(location.hostname);
+ const forceLive=new URLSearchParams(location.search).get('liveZaobao')==='1';
+ if(localHost&&!forceLive)return;
+ const EN_DAYS=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+ const EN_MONTHS=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+ const fmtDate=raw=>{
+  const m=String(raw||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if(!m)return null;
+  const y=+m[1],mo=+m[2],d=+m[3],dt=new Date(y,mo-1,d);
+  if(Number.isNaN(dt.getTime()))return null;
+  return{ov:`${y} · ${String(mo).padStart(2,'0')} · ${String(d).padStart(2,'0')}`,en:`${EN_DAYS[dt.getDay()]}, ${EN_MONTHS[mo-1]} ${d}, ${y}`};
+ };
+ const trimLede=s=>{
+  const t=String(s||'').replace(/\s+/g,' ').trim();
+  if(t.length<=88)return t;
+  const cut=t.slice(0,88);
+  const p=Math.max(cut.lastIndexOf('。'),cut.lastIndexOf('；'));
+  return p>=28?cut.slice(0,p+1):cut.replace(/[，、；：,\s]+$/,'')+'…';
+ };
+ const ac=typeof AbortController!=='undefined'?new AbortController():null;
+ const timer=ac?setTimeout(()=>ac.abort(),6000):0;
+ fetch('/zaobao-src',ac?{signal:ac.signal}:{credentials:'same-origin'})
+  .then(r=>r.ok?r.text():'')
+  .then(html=>{
+   if(!html)return;
+   const doc=new DOMParser().parseFromString(html,'text/html');
+   const h1=(doc.querySelector('.page h1,h1')?.textContent||'').replace(/\s+/g,' ').trim();
+   const dateStr=(doc.querySelector('.page .date,.date')?.textContent||'').replace(/\s+/g,' ').trim();
+   const lede=(doc.querySelector('.page .lede,.lede')?.textContent||'').replace(/\s+/g,' ').trim();
+   const items=[...doc.querySelectorAll('article[data-title]')].slice(0,4).map(a=>a.getAttribute('data-title')?.trim()).filter(Boolean);
+   if(!h1||!dateStr)return;
+   const df=fmtDate(dateStr);
+   const ovDate=document.querySelector('#ovk span:first-child');
+   if(ovDate&&df)ovDate.textContent=df.ov;
+   const dlMid=document.querySelector('#zaobao .dateline span:nth-child(2)');
+   if(dlMid)dlMid.textContent=df?`${dateStr} · ${df.en}`:dateStr;
+   const hlEl=$('hl');
+   if(hlEl){
+    hlEl.textContent=h1;
+    split(hlEl);
+    const bar=document.createElement('i');bar.id='hlbar';hlEl.prepend(bar);
+   }
+   const leadP=document.querySelector('#zaobao .c2 p');
+   if(leadP&&lede)leadP.textContent=trimLede(lede);
+   const tk=$('tick');
+   if(tk){
+    const segs=[dateStr,...items,'每天早上，换一版'];
+    tk.textContent=(segs.join(' ◆ ')+' ◆ ').repeat(3);
+   }
+  })
+  .catch(()=>{})
+  .finally(()=>{if(timer)clearTimeout(timer)});
+})();
 Q('.head p').forEach(p=>{p.innerHTML=`<span class="lmi">${p.innerHTML}</span>`;p.classList.add('lm')});
 Q('#W span').forEach((s,i)=>{s.style.setProperty('--i',i);s.style.setProperty('--dx',[-1.2,.8,-.4,1.1,-.9,.5][i]);s.style.setProperty('--dy',[.9,-1,1.2,-.8,.6,-1.1][i])});
 Q('#dm-menu a').forEach((a,i)=>a.style.setProperty('--i',i));
@@ -84,7 +139,7 @@ Q('.ws').forEach(w=>Q('.wc span',w).forEach((c,j)=>c.style.setProperty('--j',j))
 // ---------- sections: reveal, visibility, active chapter ----------
 const ORDER=['ov','zaobao','xiaoji','kuaihuo','guyu','xunji','dalu','yunyou','huiben','color','weiyan','skill','foot'];
 const NAME={ov:'总览',zaobao:'早报',xiaoji:'小记',kuaihuo:'快活',guyu:'故语',xunji:'寻迹',dalu:'大陆',yunyou:'云游',huiben:'绘本',color:'Color',weiyan:'微言',skill:'Skill',foot:'多美'};
-const DARK={ov:0,zaobao:0,xiaoji:1,kuaihuo:1,guyu:1,xunji:0,dalu:1,yunyou:1,huiben:1,color:0,weiyan:0,skill:1,foot:0};
+const DARK={ov:0,zaobao:0,xiaoji:1,kuaihuo:1,guyu:1,xunji:0,dalu:1,yunyou:1,huiben:0,color:0,weiyan:0,skill:1,foot:0};
 const KEY=id=>id==='ov'?'hero':id;
 const onIn={},onVis={};
 const ioIn=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('in');ioIn.unobserve(e.target);const f=onIn[e.target.id||e.target.dataset.in];f&&f()}),{rootMargin:'0px 0px -20% 0px'});
@@ -226,10 +281,10 @@ TT.addEventListener('click',()=>{window.__stopEmbFling&&window.__stopEmbFling();
  bar.addEventListener('pointermove',e=>{if(dn)go(e,true)});bar.addEventListener('pointerup',()=>dn=false);bar.addEventListener('pointercancel',()=>dn=false)}
 
 // ---------- desktop cursor + magnetic buttons (event-driven; idle costs nothing) ----------
-if(FINE){const C=document.createElement('div');C.id='cur';C.innerHTML='<i></i><b>VIEW</b>';document.body.appendChild(C);let mx=-99,my=-99,x=-99,y=-99,run=0;
+if(FINE){const C=document.createElement('div');C.id='cur';C.innerHTML='<i></i>';document.body.appendChild(C);let mx=-99,my=-99,x=-99,y=-99,run=0;
  const step=()=>{x+=(mx-x)*.22;y+=(my-y)*.22;C.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;if(Math.abs(mx-x)+Math.abs(my-y)>.3)requestAnimationFrame(step);else run=0};
  addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mx=e.clientX;my=e.clientY;if(!run){run=1;requestAnimationFrame(step)}},{passive:true});
- addEventListener('pointerover',e=>{const el=e.target.closest?e.target:null;const tt=el&&el.closest('#totop'),tg=!tt&&el&&el.closest('[data-cur],a,.card,.mag');C.style.opacity=tt?'0':'';C.classList.toggle('big',!!tg);C.querySelector('b').textContent=tg&&tg.dataset.cur?tg.dataset.cur:'VIEW'},{passive:true});
+ addEventListener('pointerover',e=>{const el=e.target.closest?e.target:null;const tt=el&&el.closest('#totop'),tg=!tt&&el&&el.closest('a,button,.card,.mag,[data-cur],.xi,.kr');C.style.opacity=tt?'0':'';C.classList.toggle('big',!!tg)},{passive:true});
  Q('#ovix .ix,.flinks a,.sk-go,.wy-go,.xj-acts a,.c2 .go,#hbopen,#lcwalk,#totop').forEach(m=>{let r=null;
   m.addEventListener('pointerenter',()=>{r=m.getBoundingClientRect();m.classList.add('magon')});
   m.addEventListener('pointermove',e=>{if(!r)return;m.style.translate=`${((e.clientX-r.left-r.width/2)*.25).toFixed(1)}px ${((e.clientY-r.top-r.height/2)*.3).toFixed(1)}px`});

@@ -25,6 +25,11 @@ header small{display:block;font-size:11px;letter-spacing:.3em;opacity:.55;margin
 body.light .home-back{background:rgba(28,25,22,.08);box-shadow:inset 0 0 0 1px rgba(28,25,22,.1)}
 /* homepage fullscreen overlay already has its own 返回; hide this clone inside the iframe */
 .in-frame .home-back,.embed .home-back{display:none!important}
+.in-frame header{left:max(146px,calc(env(safe-area-inset-left) + 142px));top:max(14px,env(safe-area-inset-top))}
+.in-frame .seal{width:30px;height:30px;font-size:16px}
+.in-frame header h1{font-size:19px}
+.in-frame header small{font-size:10px;margin-top:3px}
+@media (max-width:760px){.in-frame header{display:none}}
 #cap{position:fixed;right:max(24px,env(safe-area-inset-right));top:max(20px,env(safe-area-inset-top));z-index:5;display:flex;gap:10px;align-items:baseline;pointer-events:none;transition:opacity .6s}
 #cap b{font:400 30px/1 ZMX,KaiTi,serif;letter-spacing:.1em}
 #cap span{font:15px/1 MSZ,KaiTi,serif;opacity:.6;letter-spacing:.2em}
