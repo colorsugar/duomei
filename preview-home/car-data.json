@@ -100,6 +100,28 @@
  },
  {
   "section": "云游",
+  "id": "honglou-ce",
+  "title": "红楼梦 · 掌上读本",
+  "kicker": "百廿回原文 · 册页直读",
+  "desc": "不用进 3D 也能直接开读：一百二十回原文，点人名、地名、诗词即翻册页，含 244 幅画中有话。",
+  "href": "/honglou/ce/",
+  "src": "/images/honglou-ce-cover.webp",
+  "w": 1600,
+  "h": 900
+ },
+ {
+  "section": "云游",
+  "id": "hongloumeng-ying",
+  "title": "紅樓夢影 · 3D 大观园",
+  "kicker": "大观园 · 3D 游园",
+  "desc": "依《红楼梦》原文复原的 3D 大观园，鸟瞰全园、游园漫步、走进贾府二十四景。",
+  "href": "/honglou/",
+  "src": "/images/hongloumeng-ying.webp",
+  "w": 1280,
+  "h": 720
+ },
+ {
+  "section": "云游",
   "id": "yunyou-map",
   "title": "沿水看桂林",
   "kicker": "桂林 · 两江四湖",
@@ -108,17 +130,6 @@
   "src": "/images/yunyou-guilin-cover.webp",
   "w": 1600,
   "h": 900
- },
- {
-  "section": "云游",
-  "id": "xiaoyuan",
-  "title": "多美的夏日小院",
-  "kicker": "云上 · 夏日小院",
-  "desc": "葡萄架下有猫，院外是晚霞。",
-  "href": "/xiaoyuan",
-  "src": "/images/xiaoyuan-cover.webp",
-  "w": 1200,
-  "h": 675
  },
  {
   "section": "云游",
@@ -133,13 +144,13 @@
  },
  {
   "section": "云游",
-  "id": "hongloumeng-ying",
-  "title": "紅樓夢影",
-  "kicker": "大观园 · 3D 游园",
-  "desc": "大观园 · 完整场景入口。",
-  "href": "/hongloumeng-ying",
-  "src": "/images/hongloumeng-ying.webp",
-  "w": 1280,
-  "h": 720
+  "id": "xiaoyuan",
+  "title": "多美的夏日小院",
+  "kicker": "云上 · 夏日小院",
+  "desc": "葡萄架下有猫，院外是晚霞。",
+  "href": "/xiaoyuan",
+  "src": "/images/xiaoyuan-cover.webp",
+  "w": 1200,
+  "h": 675
  }
 ]

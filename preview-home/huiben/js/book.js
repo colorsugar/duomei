@@ -544,26 +544,28 @@ async function openBook() {
 }
 function raiseLater(i, at) { wait(at).then(() => { raise(i); revealTo(i, 1, 2.2); }); }
 
-async function turn(dir) {
+async function turn(dir, targetIdx) {
   if (busy || diving) return; if (stack.length) { stack.length = 0; crumbs(); } if (cur === -1) { if (dir > 0) openBook(); return; }
-  const nxt = turnTarget(cur, dir); if (nxt === cur) return;
+  const nxt = targetIdx != null ? targetIdx : turnTarget(cur, dir);
+  if (nxt === cur || !SPREADS[nxt] || !SPREADS[nxt].chapter) return;
+  const stepDir = nxt > cur ? 1 : -1;
   busy = true; resetPan(); hideFrame(); hideCard();
   const a = await ensure(cur), b = await ensure(nxt);
   if (a.api) { revealTo(cur, 0, 0.6); await lower(cur); }
   // leaf: forward = current right page lifts and lands on the left showing next's left; back = mirror
-  if (dir > 0) { setLeafTextures(a.tex.R, b.tex.L); pageR.material.map = b.tex.R; }
+  if (stepDir > 0) { setLeafTextures(a.tex.R, b.tex.L); pageR.material.map = b.tex.R; }
   else { setLeafTextures(b.tex.R, a.tex.L); pageL.material.map = b.tex.L; }
   pageR.material.needsUpdate = pageL.material.needsUpdate = true;
   leaf.visible = true; goMood(spreadMood(nxt));
   if (b.api) { b.api.group.visible = true; }
   let raisedFar = false;
   await tween(1.35, (k) => {
-    const e = ease(k), th = dir > 0 ? e * Math.PI : (1 - e) * Math.PI; bendLeaf(th, dir);
-    if (!raisedFar && k > 0.55 && b.api) { raisedFar = true; raise(nxt, dir > 0 ? 1 : -1); revealTo(nxt, 1, 2.0); }
+    const e = ease(k), th = stepDir > 0 ? e * Math.PI : (1 - e) * Math.PI; bendLeaf(th, stepDir);
+    if (!raisedFar && k > 0.55 && b.api) { raisedFar = true; raise(nxt, stepDir > 0 ? 1 : -1); revealTo(nxt, 1, 2.0); }
   });
   leaf.visible = false; if (a.api) a.api.group.visible = false;
   cur = nxt; showSpreadStatic(cur);
-  if (b.api) raise(cur, dir > 0 ? -1 : 1);
+  if (b.api) raise(cur, stepDir > 0 ? -1 : 1);
   setNav(); busy = false;
 }
 
@@ -845,7 +847,7 @@ document.getElementById('next').addEventListener('click', () => turn(1));
 function goToChapter(to) {
   (async () => {
     if (cur === -1) await openBook();
-    while (!busy && !diving && cur !== to && turnTarget(cur, to > cur ? 1 : -1) !== cur) await turn(to > cur ? 1 : -1);
+    if (!busy && !diving && cur !== to) await turn(to > cur ? 1 : -1, to);
   })();
 }
 function mountNav() {
@@ -900,7 +902,7 @@ function step(dt) {
 let last = performance.now();
 let paused = false;
 document.addEventListener('visibilitychange', () => { paused = document.hidden; });
-window.addEventListener('message', (e) => { const d = e.data || {}; if (d.sb === 'pause') paused = !!d.v; if (d.sb === 'open') openBook(); if (d.sb === 'go' && cur >= 0 && !busy && !diving && d.i !== cur) turn(d.i > cur ? 1 : -1); if (d.sb === 'orbit') { orbit.ty = d.y; orbit.tp = d.p || 0; } });
+window.addEventListener('message', (e) => { const d = e.data || {}; if (d.sb === 'pause') paused = !!d.v; if (d.sb === 'open') openBook(); if (d.sb === 'go' && cur >= 0 && !busy && !diving && d.i !== cur) turn(d.i > cur ? 1 : -1, d.i); if (d.sb === 'orbit') { orbit.ty = d.y; orbit.tp = d.p || 0; } });
 let fpsN = 0, fpsT = 0; window.__fps = 0;
 function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) { step(dt); fpsN++; fpsT += dt; if (fpsT > 1) { window.__fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; } } requestAnimationFrame(loop); }
 

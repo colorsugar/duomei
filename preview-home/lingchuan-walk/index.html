@@ -65,7 +65,7 @@
   <!-- Top Header Bar: Duomei Back Brand + 3-Mode Switch + Gyro & 0/32 Stamp Pill -->
   <header class="top-bar">
     <div class="brand">
-      <a class="dm-home-back" href="/" aria-label="返回多美主站">
+      <a class="dm-home-back" href="/#huiben" aria-label="返回多美绘本">
         <span class="dm-hb-arrow" aria-hidden="true">‹</span>
         <span class="dm-hb-stack"><strong>DUOMEI</strong><em>多美</em></span>
       </a>
@@ -98,6 +98,7 @@
       </div>
     </div>
   </header>
+  <script>(()=>{const a=document.querySelector('.dm-home-back');if(!a)return;let back='/#huiben';try{if(document.referrer){const u=new URL(document.referrer);if(u.origin===location.origin&&/\/(home\.html)?$/.test(u.pathname))back=u.pathname+'#huiben'}else if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){back='/home.html#huiben'}}catch(_){}a.setAttribute('href',back)})();</script>
 
   <!-- Sub-Header Row: Slender 5-Category Filter + Next Portal Quick-Hop -->
   <div id="sub-bar" class="sub-bar">
