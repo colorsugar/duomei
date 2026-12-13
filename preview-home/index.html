@@ -1249,7 +1249,7 @@ html.mv #huiben.px-settled #hbpost .cover{animation:none!important}
  #dalu .head{top:auto;bottom:12vh}
 }
 </style>
-<link rel="stylesheet" href="js/landscape.css"><script defer src="js/landscape.js"></script></head><body>
+<link rel="stylesheet" href="js/landscape.css"><script defer src="js/scroll-art.js"></script><script defer src="js/landscape.js"></script></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <filter id="inkf" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence id="inkT" type="fractalNoise" baseFrequency="0.011 0.016" numOctaves="2" seed="4" result="n"/><feDisplacementMap id="inkD" in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="ripf" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence id="ripT" type="fractalNoise" baseFrequency="0.004 0.11" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="56" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="inkf2" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence id="inkT2" type="fractalNoise" baseFrequency="0.02 0.03" numOctaves="2" seed="9" result="n"/><feDisplacementMap id="inkD2" in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G"/></filter>
@@ -1623,6 +1623,7 @@ html.mv #huiben.px-settled #hbpost .cover{animation:none!important}
  const innerResetSet=new Set();
  let lastTrId=null;
  function resetPinned(){
+  window.dmScrollArt?.reset();
   pinnedSet.forEach(el=>{
    el.classList.remove('px-pin');
    el.style.zIndex='';el.style.visibility='';el.style.clipPath='';
@@ -1801,6 +1802,7 @@ html.mv #huiben.px-settled #hbpost .cover{animation:none!important}
     if(sVis)fxPshad.style.left=`calc(${cutX.toFixed(2)}% - 14vw)`;
    }
   }
+  window.dmScrollArt?.render(tr,p,fromL,toL);
  }
 
  // ---------- 3. Subtle In-Section Multi-Plane Depth (only when NOT pinned in a transition) ----------
