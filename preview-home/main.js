@@ -18,8 +18,8 @@ const imgP=src=>new Promise(r=>{const i=new Image();i.onload=i.onerror=()=>r(i);
 const imgsOf=sec=>Q(`[data-sec="${sec}"] img,img[data-sec="${sec}"]`).map(i=>new Promise(r=>i.complete&&!i.dataset.src?r():i.addEventListener('load',r)));
 Q('.yy-bg img').forEach(i=>i.dataset.src=`img/wander-${MOB?'m':'d'}.webp`);
 const SECLOAD={
- zaobao:()=>{loadImgs('zaobao');return imgsOf('zaobao')},
- xiaoji:()=>{loadImgs('xiaoji');return imgsOf('xiaoji')},
+ zaobao:()=>{loadImgs('zaobao',true);return imgsOf('zaobao')},
+ xiaoji:()=>{loadImgs('xiaoji',true);return imgsOf('xiaoji')},
  kuaihuo:()=>{const f=new FontFace('BrushK','url(f/brush-kh.woff)');document.fonts.add(f);return[f.load()]},
  guyu:()=>[],xunji:()=>[],huiben:()=>[],skill:()=>[],
  dalu:()=>{loadImgs('dalu');return imgsOf('dalu')},
@@ -36,25 +36,26 @@ window.__preloadAll=async()=>{for(const k in SECLOAD)demand(k);await new Promise
 const SITE='https://duomei.site';
 const NOTE_SLUGS=['tea-town-sunset','window-morning-note','duomei-paper-shadow','old-town-overlook','desk-camera-light','guilin-river-tea','note-1782966727392','guilin-matcha-parfait'];
 window.__NOTE_SLUGS=NOTE_SLUGS;
-const NOTES=[['江南古镇','2026.07.05','古镇夕照里的一杯茶','太阳落到屋檐后面，茶杯、木桌和空白本子忽然都有了慢下来的理由。'],['房间窗前','2026.07.04','窗前的今日小记','一扇窗、一页纸、一杯温水，足够把普通的一天重新打开。'],['纸页之间','2026.07.03','纸上的多美小记','有些日子不需要远行，只要把光影和心事安静地放在一张纸上。'],['老城高处','2026.07.02','在城上看见远处','近处是瓦檐和木栏，远处是雾里的城市，黄昏把两种生活轻轻放在一起。'],['木桌旁','2026.07.01','桌边光影和相机','相机放在桌角，笔记本摊开，墙上的影子把一个安静午后拉得很长。'],['桂林漓江','2026.06.30','漓江边的茶光','太阳落在水面上，小船慢慢经过，山影像一封从故乡寄来的信。'],['小记','2026.06.29','夏日秋荷','1 个标签 / 文字'],['桂林河岸','2026.06.29','山水边的一口甜','抹茶冰淇淋举到山水前，旅行忽然从宏大的风景变成一口具体的甜。']];
-const cards=NOTES.map((n,i)=>{const d=document.createElement('div');d.className='card';d.style.setProperty('--i',i);d.dataset.cur='阅读';d.innerHTML=`<div class="im ph" data-sec="xiaoji"><img data-src="img/note${i}.webp" alt=""></div><small><span>${n[0]}</span><span>${n[1]}</span></small><h4>${n[2]}</h4><p>${n[3]}</p><a class="card-go" href="${SITE}/note/${NOTE_SLUGS[i]}">阅读全文 →</a>`;const a=d.querySelector('.card-go');a.addEventListener('click',e=>{if(window.__xjDragged){e.preventDefault();e.stopPropagation();return}e.stopPropagation()});$('cards').appendChild(d);return d});
+const dmNoteData=window.dmNoteData=[{"slug": "guilin-opening", "title": "锅烧，再切薄一点", "summary": "《沿路吃桂林》的序章发了。开头那碗粉，先看上面几片锅烧。", "paragraphs": ["头一版的锅烧切得厚，看着倒是舍得放肉，可哪有这样吃粉的。还是切薄些好，边上留一圈金黄的脆皮，几片搭在一起，底下的圆粉还看得见。", "到了恭城油茶，毛病又反过来了。米花才放那么几粒，数都数得清。拿勺子舀啊，再加上花生、葱花，铺了满满一碗。", "这里截了个开头，刚好吃到油茶。"], "category": "短片", "image": "img/draft/guilin.webp", "video": true, "alt": "《沿路吃桂林》序章片头，几片脆皮锅烧搭在圆粉上", "credit": "《沿路吃桂林》序章 · AI 动画，开头 14.5 秒静音节选", "status": "序章已发布", "date": "", "w": 1280, "h": 720}, {"slug": "chaotian-dankou", "title": "最前面那条蛋扣", "summary": "一盘码得齐齐整整的潮田蛋扣，偏有一条歪了点。", "paragraphs": ["说到灵川，我最爱吃的还是潮田蛋扣。", "单从上头看过去，金黄金黄的一片。把最前面那条稍稍挪开，肉馅就露出来了。再看裹在外头的那层蛋皮，薄薄的一道边。就这么摆吧，别往回推了。"], "category": "桂林", "image": "img/draft/dankou.webp", "alt": "白瓷盘里切成条的潮田蛋扣，最前一条露出肉馅和薄薄的金黄蛋皮", "credit": "画面取自《沿路吃桂林》序章 · AI 动画", "status": "序章已发布", "date": "", "w": 1280, "h": 720}, {"category": "江南古镇", "date": "2026.07.05", "title": "古镇夕照里的一杯茶", "summary": "太阳落到屋檐后面，茶杯、木桌和空白本子忽然都有了慢下来的理由。", "paragraphs": ["太阳落到屋檐后面，茶杯、木桌和空白本子忽然都有了慢下来的理由。"], "image": "img/note0.webp", "w": 560, "h": 420, "alt": "古镇夕照里的一杯茶", "originalSlug": "tea-town-sunset"}, {"category": "房间窗前", "date": "2026.07.04", "title": "窗前的今日小记", "summary": "一扇窗、一页纸、一杯温水，足够把普通的一天重新打开。", "paragraphs": ["一扇窗、一页纸、一杯温水，足够把普通的一天重新打开。"], "image": "img/note1.webp", "w": 560, "h": 420, "alt": "窗前的今日小记", "originalSlug": "window-morning-note"}, {"category": "纸页之间", "date": "2026.07.03", "title": "纸上的多美小记", "summary": "有些日子不需要远行，只要把光影和心事安静地放在一张纸上。", "paragraphs": ["有些日子不需要远行，只要把光影和心事安静地放在一张纸上。"], "image": "img/note2.webp", "w": 560, "h": 420, "alt": "纸上的多美小记", "originalSlug": "duomei-paper-shadow"}, {"category": "老城高处", "date": "2026.07.02", "title": "在城上看见远处", "summary": "近处是瓦檐和木栏，远处是雾里的城市，黄昏把两种生活轻轻放在一起。", "paragraphs": ["近处是瓦檐和木栏，远处是雾里的城市，黄昏把两种生活轻轻放在一起。"], "image": "img/note3.webp", "w": 560, "h": 420, "alt": "在城上看见远处", "originalSlug": "old-town-overlook"}, {"category": "木桌旁", "date": "2026.07.01", "title": "桌边光影和相机", "summary": "相机放在桌角，笔记本摊开，墙上的影子把一个安静午后拉得很长。", "paragraphs": ["相机放在桌角，笔记本摊开，墙上的影子把一个安静午后拉得很长。"], "image": "img/note4.webp", "w": 560, "h": 420, "alt": "桌边光影和相机", "originalSlug": "desk-camera-light"}, {"category": "桂林漓江", "date": "2026.06.30", "title": "漓江边的茶光", "summary": "太阳落在水面上，小船慢慢经过，山影像一封从故乡寄来的信。", "paragraphs": ["太阳落在水面上，小船慢慢经过，山影像一封从故乡寄来的信。"], "image": "img/note5.webp", "w": 560, "h": 420, "alt": "漓江边的茶光", "originalSlug": "guilin-river-tea"}, {"category": "小记", "date": "2026.06.29", "title": "夏日秋荷", "summary": "", "paragraphs": [], "image": "img/note6.webp", "w": 512, "h": 512, "alt": "夏日秋荷", "originalSlug": "note-1782966727392"}, {"category": "桂林河岸", "date": "2026.06.29", "title": "山水边的一口甜", "summary": "抹茶冰淇淋举到山水前，旅行忽然从宏大的风景变成一口具体的甜。", "paragraphs": ["抹茶冰淇淋举到山水前，旅行忽然从宏大的风景变成一口具体的甜。"], "image": "img/note7.webp", "w": 256, "h": 256, "alt": "山水边的一口甜", "originalSlug": "guilin-matcha-parfait"}];
+const NOTES=dmNoteData.map(d=>[d.category,d.date||'新稿',d.title,d.summary]);
+const cards=NOTES.map((n,i)=>{const d=document.createElement('div');d.className='card';d.style.setProperty('--i',i);d.dataset.cur='阅读';d.innerHTML=`<div class="im ph" data-sec="xiaoji"><img data-src="${dmNoteData[i].image}" alt=""></div><small><span>${n[0]}</span><span>${n[1]}</span></small><h4>${n[2]}</h4><p>${n[3]}</p><a class="card-go" role="button" tabindex="0">阅读全文 →</a>`;const a=d.querySelector('.card-go');a.addEventListener('click',e=>{if(window.__xjDragged){e.preventDefault();e.stopPropagation();return}e.stopPropagation()});$('cards').appendChild(d);return d});
 // 小记: a native horizontal scroller with scroll-snap; script only mirrors the position into the dots.
 (function setupXJ(){
  const rail=$('cards'),dots=$('cdots'),dotEls=[];let centers=[],cur=-1,raf=0;
  cards.forEach((_,i)=>{const b=document.createElement('b');b.dataset.i=i;dots.appendChild(b);dotEls.push(b)});
  const measure=()=>{centers=cards.map(c=>c.offsetLeft+c.offsetWidth/2)};
- const nearest=()=>{const c=rail.scrollLeft+rail.clientWidth/2;let best=0,bd=1e9;centers.forEach((x,i)=>{const d=Math.abs(x-c);if(d<bd){bd=d;best=i}});return best};
+ const startOffset=()=>innerWidth>700&&innerHeight>480?centers[0]:rail.clientWidth/2;const nearest=()=>{const c=rail.scrollLeft+startOffset();let best=0,bd=1e9;centers.forEach((x,i)=>{const d=Math.abs(x-c);if(d<bd){bd=d;best=i}});return best};
  const sync=()=>{raf=0;const i=nearest();if(i!==cur){cur=i;dotEls.forEach((b,k)=>b.classList.toggle('on',k===i))}};
- const go=i=>{if(!centers.length)measure();i=cl(i,0,cards.length-1);rail.scrollTo({left:centers[i]-rail.clientWidth/2,behavior:RM?'auto':'smooth'})};
+ const go=(i,now=false)=>{rail.dataset.pxUser='1';if(!centers.length)measure();i=cl(i,0,cards.length-1);rail.scrollTo({left:centers[i]-startOffset(),behavior:RM||now?'instant':'smooth'})};
  rail.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(sync)},{passive:true});
  addEventListener('resize',()=>{measure();sync()});requestAnimationFrame(()=>{measure();sync()});
  window.__xjGo=go;window.__xjState=()=>({i:cur,x:Math.round(rail.scrollLeft)});
- $('cprev').onclick=()=>go(cur-1);$('cnext').onclick=()=>go(cur+1);
+ $('cprev').onclick=()=>go((cur-1+cards.length)%cards.length);$('cnext').onclick=()=>go((cur+1)%cards.length);
  dots.addEventListener('click',e=>{const b=e.target.closest('b');if(b)go(+b.dataset.i)});
- addEventListener('keydown',e=>{if(window.__curSec!=='xiaoji')return;if(e.key==='ArrowLeft')go(cur-1);if(e.key==='ArrowRight')go(cur+1)});
+ addEventListener('keydown',e=>{if(window.__curSec!=='xiaoji'||document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft')go(cur-1);if(e.key==='ArrowRight')go(cur+1)});
  // mouse drag-to-scroll; touch and trackpads scroll the rail natively
  let d=null;
- rail.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button)return;d={x:e.clientX,s:rail.scrollLeft,m:0,id:e.pointerId}});
+ rail.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button||e.target.closest('button'))return;d={x:e.clientX,s:rail.scrollLeft,m:0,id:e.pointerId}});
  rail.addEventListener('pointermove',e=>{if(!d)return;const dx=e.clientX-d.x;if(!d.m&&Math.abs(dx)>5){d.m=1;rail.classList.add('drag');try{rail.setPointerCapture(d.id)}catch(_){}}if(d.m)rail.scrollLeft=d.s-dx});
  const up=()=>{if(!d)return;window.__xjDragged=!!d.m;if(d.m){rail.classList.remove('drag');go(nearest())}d=null;setTimeout(()=>window.__xjDragged=0,120)};
  rail.addEventListener('pointerup',up);rail.addEventListener('pointercancel',up);
@@ -150,14 +151,23 @@ const roll=el=>{if(!RM&&el.animate)el.animate([{transform:'translateY(70%)',opac
 function setActive(el){
  const id=el.dataset.k||el.id;const dk=el.dataset.dk!=null?+el.dataset.dk:DARK[id];
  if(id!==act){
-  act=id;window.__curSec=KEY(id);
+  act=id;window.__curSec=KEY(id);HC.toggleAttribute('data-wander',id==='yunyou');
   HN.textContent=String(ORDER.indexOf(id)).padStart(2,'0');HC.textContent=NAME[id];roll(HN);roll(HC);
   menuLinks.forEach(a=>a.classList.toggle('on',a.dataset.sec===(id==='foot'||id==='ov'?'hero':id)));
   HUD.classList.toggle('on',id!=='ov');HUD.classList.toggle('at-foot',id==='foot');HUD.classList.toggle('zb',id==='zaobao');
  }
  if(dk!==actDk){actDk=dk;const col=dk?'#f3ead9':'#2a211b';UI.style.color=col;HUD.style.color=col;HUD.classList.toggle('dk',!!dk)}
 }
-const ioAct=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)setActive(e.target)}),{rootMargin:'-50% 0px -50% 0px'});
+// During a pinned join, the centre can fall entirely inside an empty runway.
+let pinnedChapter=null
+window.__pxChapter=(id,throughLens=false)=>{
+ if(HUD.classList.contains('through-lens')!==throughLens)HUD.classList.toggle('through-lens',throughLens)
+
+ if(id===pinnedChapter)return
+ pinnedChapter=id
+ if(id)setActive($(id))
+}
+const ioAct=new IntersectionObserver(es=>es.forEach(e=>{if(!pinnedChapter&&e.isIntersecting)setActive(e.target)}),{rootMargin:'-50% 0px -50% 0px'});
 ORDER.forEach(id=>{const s=$(id);ioVis.observe(s);ioNear.observe(s);if(s.classList.contains('tall'))Q('.pnl',s).forEach(p=>{ioIn.observe(p);ioAct.observe(p)});else{ioIn.observe(s);ioAct.observe(s)}});
 ioIn.observe($('dalu'));Q('.dl-p2').forEach(p=>p.dataset.in='dalu-p2');
 
@@ -165,15 +175,15 @@ ioIn.observe($('dalu'));Q('.dl-p2').forEach(p=>p.dataset.in='dalu-p2');
 const daluP2=new IntersectionObserver(es=>es.forEach(e=>$('dalu').classList.toggle('p2on',e.isIntersecting)),{rootMargin:'-35% 0px 0px 0px'});daluP2.observe(Q('.dl-p2')[0]);
 
 // count-ups (one-shot, text only)
-const count=(el,to,ms=1100)=>{if(RM){el.textContent=String(to).padStart(el.id==='kcount'?2:1,'0');return}const t0=performance.now();const f=t=>{const k=cl((t-t0)/ms);el.textContent=String(Math.round(to*io(k))).padStart(el.id==='kcount'?2:1,'0');if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+const count=(el,to,ms=1100)=>{if(RM||el.closest(".px-settled")){el.textContent=String(to).padStart(el.id==='kcount'?2:1,'0');return}const t0=performance.now();const f=t=>{const k=cl((t-t0)/ms);el.textContent=String(Math.round(to*io(k))).padStart(el.id==='kcount'?2:1,'0');if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
 // auto-advancing steppers that only run while their section is on screen; a manual pick holds for two beats
-function stepper(n,ms,set){let i=-1,t=0,hold=0;const tick=()=>{if(performance.now()>hold)set(i=(i+1)%n)};return{start(){if(!t&&!RM)t=setInterval(tick,ms)},stop(){clearInterval(t);t=0},go(k){hold=performance.now()+ms*1.6;set(i=((k%n)+n)%n)},get i(){return i}}}
+function stepper(n,ms,set,paused=()=>false){let i=-1,t=0,hold=0;const tick=()=>{if(performance.now()>hold&&!paused())set(i=(i+1)%n)};return{start(){if(!t&&!RM)t=setInterval(tick,ms)},stop(){clearInterval(t);t=0},go(k){hold=performance.now()+ms*1.6;set(i=((k%n)+n)%n)},get i(){return i}}}
 
 // 寻迹: five story skeletons
 const XI=Q('#xlist .xi'),XS=Q('#xbar .xs'),XF=Q('#xfeat .xf');
-const XUN=stepper(5,4600,i=>{XI.forEach((x,k)=>x.classList.toggle('on',k===i));XS.forEach((x,k)=>x.classList.toggle('on',k===i));XF.forEach((x,k)=>x.classList.toggle('cur',k===i))});
+const XUN=stepper(5,4600,i=>{XI.forEach((x,k)=>x.classList.toggle('on',k===i));XS.forEach((x,k)=>x.classList.toggle('on',k===i));XF.forEach((x,k)=>x.classList.toggle('cur',k===i))},()=>$('xfeat').classList.contains('tracing'));
 onIn.xunji=()=>{count($('xnum'),30);XUN.go(0);XUN.start()};onVis.xunji=v=>v&&$('xunji').classList.contains('in')?XUN.start():XUN.stop();
-XI.forEach((x,i)=>x.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')XUN.go(i)}));
+XI.forEach((x,i)=>x.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!$('xfeat').classList.contains('tracing'))XUN.go(i)}));
 XS.forEach((x,i)=>x.addEventListener('click',()=>XUN.go(i)));
 
 

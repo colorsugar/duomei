@@ -106,6 +106,9 @@ section.book .side .sec,section.plate .side .sec{display:none}
  .emb .vD .st{top:2.5vh;height:38.5vh;bottom:auto}.emb .vD .side{top:42.5vh;width:auto}.emb .vD .strip{bottom:2vh;height:11vh}
  .emb .vA .st{top:3vh;height:38vh;bottom:auto}.emb .vA .side{top:42.5vh;width:auto}.emb .vA .strip{bottom:2vh;height:10.5vh}
 }
+.vD .uc:focus-visible{outline:3px solid #f2c978;outline-offset:5px}.vD .uc[tabindex="0"]{cursor:pointer}
+@media(max-height:420px){.emb .vD .side p{display:none}.emb .vD .side .cnt b{font-size:18px}.emb .vD .side .pg{margin:2px auto 3px}.emb .vD .side h3{margin:3px auto 1px;font-size:15px}.emb .vD .c-acts{margin-top:5px}}
+@media(max-height:315px){.emb .vD .side .pg,.emb .vD .side .cnt,.emb .vD .side .kk{display:none}.emb .vD .strip{height:15vh}}
 </style></head><body>
 <div id="secs"></div>
 <div id="ov" role="dialog" aria-label="全部作品"><button class="all x" type="button">关闭</button><span class="k">全部内容 · 来自站内数据</span><h4></h4><div class="g"></div></div>
@@ -164,6 +167,16 @@ function chrome(sec,G,onGo){const D=G.items;const side=document.createElement('d
  const cta=side.querySelector('.c-cta'),sub=side.querySelector('.c-sub');
  let last=-1;return(k,prog)=>{side.querySelector('.pg i').style.transform=`scaleX(${prog})`;if(k===last)return;last=k;const d=D[k];side.querySelector('.cnt b').textContent=P(k+1);side.querySelector('h3').textContent=d.title;side.querySelector('.kk').textContent=d.kicker;side.querySelector('p').textContent=d.desc;
   cta.href=itemRoute(G.name,d,k);cta.textContent=itemLabel(G.name,d);
+  if(G.name==='故语'){
+    // This is catalogue metadata, never a scanned page. Share the same
+    // destination as the shelf's original link, including the class gate.
+    window.__selectedVolume={slot:k,title:d.title,kicker:d.kicker,desc:d.desc,url:cta.href}
+    sec.querySelectorAll('.ring .uc').forEach((node,i)=>{
+      node.tabIndex=i===k?0:-1
+      node.setAttribute('role','button')
+      node.setAttribute('aria-label',(i===k?'翻开':'选中')+'《'+D[i].title+'》')
+    })
+  }
   if(G.name==='故语'){sub.style.display='inline-flex';sub.href=SITE+'/guyu';sub.textContent='故语书架 →'}
   else if(G.name==='大陆'&&d.href&&d.href!=='/dalu'){sub.style.display='inline-flex';sub.href=SITE+d.href;sub.textContent='查看立体图 →'}else{sub.style.display='none'}
   TH.forEach((t,j)=>t.classList.toggle('on',j===k));const a=TH[k];strip.scrollTo?.({left:a.offsetLeft-strip.clientWidth/2+a.offsetWidth/2,behavior:'smooth'})}}
@@ -235,7 +248,7 @@ const EMB=/emb=1/.test(location.search);if(EMB){document.documentElement.classLi
   DRV[id]=({A:mkA,D:mkD,E:mkE})[M.v](sec,G)}
  window.__ids=Object.keys(DRV);window.__frame=()=>Object.values(DRV).forEach(d=>d.frame());window.__go=(id,t)=>DRV[id].go(t);window.__reset=()=>Object.values(DRV).forEach(d=>d.reset());
  window.__count=GRP.map(g=>g.name+g.items.length).join(',');window.__openAll=id=>{const G=GRP.find(g=>id.endsWith(g.name));openAll(G,t=>DRV[id].go(t))};
- const loop=()=>{if(window.__clock==null&&!window.__paused)window.__frame();requestAnimationFrame(loop)};loop();
+ const loop=()=>{if(window.__clock==null&&!window.__paused&&!window.__dmBinding)window.__frame();requestAnimationFrame(loop)};loop();
  const needFonts=GRP.some(g=>g.kind==='plate');
  const fontWait=needFonts?Promise.race([Promise.all([document.fonts.load('34px FrL'),document.fonts.load('40px "Noto Serif CJK SC"')]).catch(()=>{}),new Promise(r=>setTimeout(r,350))]):Promise.resolve();
  let queue=Promise.resolve();
@@ -281,19 +294,37 @@ function mkD(sec,G){const N=G.items.length,sd=sec.querySelector('.st');sd.innerH
  const moveR=(x,y,e)=>{const r=sd.getBoundingClientRect();if(r.height)ty=(y-r.top)/r.height-.5;if(!drag)return;drag.dx=x-drag.x;drag.dy=y-drag.y;
   if(!drag.axis&&Math.hypot(drag.dx,drag.dy)>7){drag.axis=Math.abs(drag.dx)>=Math.abs(drag.dy)*0.95?'x':'y';if(drag.axis==='x'&&!drag.isT&&drag.id!=null)try{sd.setPointerCapture(drag.id)}catch(_){}}
   if(drag.axis!=='x')return;if(e&&e.cancelable)e.preventDefault();const T=now();vel=(x-drag.lx)/Math.max(8,T-drag.lt);drag.lx=x;drag.lt=T};
- const endR=()=>{if(!drag)return;const step=RAD*2*Math.PI/N;if((!drag.axis||drag.axis==='x')&&Math.abs(drag.dx)<8&&drag.k!=null){go(+drag.k)}else if(drag.axis==='x'){tgt=Math.round(pos-vel*280/step)}drag=null;idle=now()};
+ const pick=(k,keyboard=false)=>{
+  if(k!==window.__selectedVolume?.slot){go(k);return}
+  try{
+    if(EMB&&parent.__openGuyuVolume?.(keyboard))return
+  }catch{}
+  sec.querySelector('.c-cta').click()
+ }
+ RC.forEach((card,k)=>card.addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(k,true)}
+ }))
+ const endR=(cancel=false)=>{
+  if(!drag)return
+  const d=drag
+  drag=null;idle=now()
+  // A horizontal or a vertical drag ending on the cover is not a tap.
+  if(cancel)return
+  if(!d.axis&&Math.hypot(d.dx,d.dy)<7&&d.k!=null)pick(+d.k)
+  else if(d.axis==='x')tgt=Math.round(pos-vel*280/(RAD*2*Math.PI/N))
+ };
  sd.addEventListener('touchstart',e=>{if(e.touches.length===1)startR(e.touches[0].clientX,e.touches[0].clientY,e.target.closest('.uc')?.dataset.k,null,true)},{passive:true});
  sd.addEventListener('touchmove',e=>{if(drag&&drag.isT&&e.touches.length===1)moveR(e.touches[0].clientX,e.touches[0].clientY,e)},{passive:false});
  sd.addEventListener('touchend',()=>{if(drag&&drag.isT)endR()},{passive:true});
- sd.addEventListener('touchcancel',()=>{if(drag&&drag.isT)endR()},{passive:true});
+ sd.addEventListener('touchcancel',()=>{if(drag&&drag.isT)endR(true)},{passive:true});
  sd.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;startR(e.clientX,e.clientY,e.target.closest('.uc')?.dataset.k,e.pointerId,false)});
  sd.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;moveR(e.clientX,e.clientY,e)});
  sd.addEventListener('pointerup',e=>{if(e.pointerType==='touch')return;endR()});
- sd.addEventListener('pointercancel',e=>{if(e.pointerType==='touch')return;endR()});
+ sd.addEventListener('pointercancel',e=>{if(e.pointerType==='touch')return;endR(true)});
  sd.addEventListener('wheel',e=>{const horiz=e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY);if(!horiz)return;e.preventDefault();tgt+=(e.deltaX||e.deltaY)>0?1:-1;idle=now()},{passive:false});
  const go=k=>{const c=((Math.round(pos)%N)+N)%N;let f=(k-c+N)%N;if(f>N/2)f-=N;tgt=Math.round(pos)+f;idle=now()};
  DD={go,reset(){pos=tgt=0;idle=last=now()},frame(){const T=now(),dt=Math.min(.1,(T-last)/1000);last=T;const step=RAD*2*Math.PI/N;
-  if(drag&&drag.axis==='x')pos=drag.p0-drag.dx/step;else if(!drag){if(T-idle>3200&&Math.abs(tgt-pos)<.002){tgt=Math.round(pos)+1;idle=T}pos+=(tgt-pos)*(1-Math.exp(-dt*4.2))}
+  if(drag&&drag.axis==='x')pos=drag.p0-drag.dx/step;else if(!drag){if(T-idle>3200&&!sec.contains(document.activeElement)&&Math.abs(tgt-pos)<.002){tgt=Math.round(pos)+1;idle=T}pos+=(tgt-pos)*(1-Math.exp(-dt*4.2))}
   tilt+=((-5-ty*6)-tilt)*(1-Math.exp(-dt*3));ring.style.transform=`translateZ(${-RAD}px) rotateX(${tilt}deg) rotateY(${-pos*360/N}deg)`;
   RC.forEach((c,k)=>{let a=((k-pos)%N+N)%N;if(a>N/2)a-=N;const f=cl(1-Math.abs(a)/2.2);if(MOBQ()){c.style.opacity=(.48+.52*f).toFixed(3)}else{c.style.filter=`brightness(${.55+.45*f}) saturate(${.6+.4*f})`}});
   U(((Math.round(pos)%N)+N)%N,drag?0:cl((T-idle)/3200))}};return DD}
