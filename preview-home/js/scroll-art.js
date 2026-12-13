@@ -34,7 +34,7 @@
       preload.unobserve(e.target)
     }
   },{rootMargin:'220% 0px'})
-  for(const [id,names] of [['zaobao','parallax/wipe-desk-camera'],['xunji','parallax/wipe-mountain-clouds,parallax/dalu-ridge-fg'],['huiben','t/jn']]){
+  for(const [id,names] of [['zaobao','parallax/wipe-desk-camera'],['xunji','parallax/wipe-mountain-clouds,parallax/dalu-ridge-fg'],['huiben','t/jn,../huiben/img/cut-elephant,../huiben/img/cut-raft,../huiben/img/bd-guilin'],['xiaoji','parallax/wipe-crimson-plum'],['guyu','parallax/wipe-parchment-scroll']]){
     by(id).dataset.art=names;preload.observe(by(id))
   }
   let W,H,D,R
@@ -140,14 +140,14 @@
   }
   function hinges(p,from,to){
     const shut=s(.12,.45,p),open=s(.485,.954,p)
-    const angle=(1-shut)*93-open*96
+    const angle=(1-shut)*89.9-open*89.9
     doors.forEach((el,i)=>{
       const edge=i?'100%':'0%'
       el.style.transformOrigin=edge+' 50%'
       el.style.transform='perspective('+Math.max(650,W*1.15)+'px) rotateY('+(i?-angle:angle)+'deg)'
       el.style.opacity=String(s(.12,.22,p)*(1-s(.82,1,open)))
     })
-    for(const el of to)el.style.transform='scale('+(1-.23*(1-open))+')'
+    for(const el of to)el.style.transform='scale('+(1+.19*(1-open))+')'
     const light=s(.4,.53,p)*(1-s(.55,.85,p))
     g.globalAlpha=light
     g.save();g.translate(W/2,H/2);g.scale(.018+.46*open,1)
@@ -167,11 +167,11 @@
     for(const el of to)el.style.clipPath='polygon('+pts.join(',')+',100% 100%,100% 0%)'
     by('px-fx-pshad').style.visibility='hidden'
     if(width<1)return
-    for(let i=0;i<H;i+=2){
+    for(let i=0;i<H;i+=3){
       const l=edge(i),r=crease(i),w=r-l
       const b=g.createLinearGradient(l-w*.36,0,r+w*.47,0)
       ;['#2f190000','#28180766','#c4a979','#fff9e7','#fffdf4','#e1cda9','#ae9068','#40280988','#381d0200'].forEach((c,j)=>b.addColorStop([0,.195,.197,.31,.475,.69,.743,.745,1][j],c))
-      g.fillStyle=b;g.fillRect(l-w*.36,i,w*1.83,2.2)
+      g.fillStyle=b;g.fillRect(l-w*.36,i,w*1.83,3.2)
     }
   }
   // A continuous painted surface split into alternating light and dark ribs.
@@ -180,7 +180,7 @@
     const print=art('t/jn')
     if(!print)return
     wipe.style.visibility='hidden'
-    const swap=p>.653
+    const swap=p>.655
     from.forEach(el=>{el.style.visibility=swap?'hidden':'visible';el.style.transform='none'})
     to.forEach(el=>{
       el.style.visibility=swap?'visible':'hidden'
@@ -188,12 +188,12 @@
       el.style.maskImage='none';el.style.webkitMaskImage='none'
       el.style.transform='scale('+(1+.13*(1-s(.66,.93,p)))+')'
     })
-    const rise=s(.12,.38,p),spread=s(.22,.54,p),fly=s(.48,.79,p),leave=s(.69,.97,p)
+    const rise=s(.11,.34,p),spread=s(.20,.495,p),fly=s(.42,.743,p),leave=s(.66,.985,p)
     if(!rise||leave===1)return
     const x=W*(.49+.05*sin(fly*pi)),y=H*(1.85-rise*.97+fly*.42-2.65*leave)
-    const radius=Math.min(H*.78,W*.52)*(1-fly)+D*1.48*fly
+    const radius=Math.min(H*.78,W*.52)*(1-fly)+Math.max(D*1.61,H*2.03)*fly
     const half=.07+1.345*spread
-    const base=.39*radius*(1-.93*sin(pi*s(.468,.79,p)))
+    const base=.39*radius*(1-.94*sin(pi*s(.46,.82,p)))
     const angle=(1-spread)*-.66+.12*(1-fly)
     g.fillStyle='rgba(36,20,7,'+(.46*rise*(1-leave))+')';g.fillRect(0,0,W,H)
     g.translate(x,y);g.rotate(angle)
@@ -273,38 +273,238 @@
   function ribbon(p,tr){
     const t=s(.18,.94,p),a=sin(t*pi)
     if(a<.001)return
-    const red=!!tr.tint,scroll=tr.id==='guyu-xunji'
-    // Match the original mask's eased trajectory, with larger foreground
-    // artworks on portrait phones and different speeds for the two planes.
     const u=2*t-1,m=.52*t+.48*(.5+.5*Math.sign(u)*Math.abs(u)**1.85)
     const dy=(.78-1.64*m)*H
-    const factor=scroll?1.2:1.48
-    const scale=1+a*(Math.max(1,H/W)*factor-1)
-    const rot=scroll?0:(t-.5)*16
-    wipe.style.transform='translate3d('+((.5-t)*W*.21*a)+'px,'+dy+'px,0) rotate('+rot+'deg) scale('+scale+')'
-    if(!scroll){
-      g.globalAlpha=a
-      scatter(t,red?105:64,red)
-      if(red){
-        for(let i=0;i<7;i++){
-          const X=W*(.9-i*.17+.16*sin(t*4+i)),Y=H*(1.46+i*.11-2.55*t)
-          g.save();g.translate(X,Y);g.rotate(i+t*5)
-          for(let j=0;j<5;j++){
-            g.rotate(tau/5)
-            g.fillStyle=j%2?'#b4231c':'#e74832'
-            g.beginPath();g.ellipse(0,-14,10,14,0,0,tau);g.fill()
-            line(0,0,0,-11,1,'#faca71')
-          }
-          disk(0,0,4,'#ffdf89');g.restore()
-        }
-      }
+    const scale=1+a*(Math.max(1,H/W)*1.48-1)
+    wipe.style.transform='translate3d('+((.5-t)*W*.21*a)+'px,'+dy+'px,0) rotate('+((t-.5)*16)+'deg) scale('+scale+')'
+    g.globalAlpha=a
+    scatter(t,64)
+  }
+  // Both chapters stay in the same coordinate system. Reveal the next
+  // one through the object before it has passed the edges of the screen.
+  function portal(from,to,t,path){
+    wipe.style.visibility='hidden'
+    by('px-fx-pshad').style.visibility='hidden'
+    by('px-fx-tint').style.visibility='hidden'
+    for(const el of from){
+      el.style.visibility=t>=1?'hidden':'visible'
+      el.style.transform='none'
+      el.style.pointerEvents=t>.1?'none':''
+    }
+    for(const el of to){
+      el.style.visibility=t>0?'visible':'hidden'
+      el.style.clipPath=t>=1?'none':path
+      el.style.webkitMaskImage=el.style.maskImage='none'
+      el.style.transform='none'
+      el.style.pointerEvents=t>.87?'auto':'none'
     }
   }
+  function circlePath(r,x=W/2,y=H/2){
+    return 'circle('+Math.ceil(r)+'px at '+x+'px '+y+'px)'
+  }
+  function through(x,y,r){
+    if(r<=0)return
+    g.save()
+    g.globalCompositeOperation='destination-out'
+    g.globalAlpha=1
+    disk(x,y,r,'#000')
+    g.restore()
+  }
+  function metal(r){
+    const brass=g.createLinearGradient(-r,-r,r,r)
+    ;['#40210c','#e7ac4f','#fff2bb','#ad702d','#45210a','#edc17a','#764219'].forEach((c,i)=>brass.addColorStop(i/6,c))
+    return brass
+  }
+  function hoop(r,w,col){
+    g.beginPath();g.arc(0,0,r,0,tau);g.strokeStyle=col;g.lineWidth=w;g.stroke()
+  }
+  function compass(p,from,to){
+    const map=art('parallax/wipe-parchment-scroll')
+    if(!map)return
+    const up=s(.09,.39,p),turn=s(.25,.75,p),travel=s(.36,.96,p)
+    const open=s(.615,.948,p),x=W*.5,y=H*(1.45-.95*up)
+    const w=Math.max(W*1.28,H*1.48)*Math.exp(travel*2.32)
+    const r=w*.046, hole=open*D*.52
+    portal(from,to,open,circlePath(hole))
+    if(!up||open===1)return
+    g.fillStyle='rgba(13,16,21,'+(.52*up+.48*s(.4,.615,p))+')'
+    g.fillRect(0,0,W,H)
+    g.save();g.translate(x,y);g.rotate((1-up)*-.25)
+    g.drawImage(map,-w*355/900,-w*287/900,w,w*.5625)
+    g.scale(1,.84+.16*turn)
+    const b=(r+hole*1.09+Math.hypot(r-hole*1.09,r*.17))*.5
+    const gold=metal(b)
+    disk(0,0,b*1.065,gold)
+    disk(0,0,b*.977,'#19262c')
+    const depth=g.createRadialGradient(0,0,0,0,0,b*.96)
+    depth.addColorStop(0,'#39616a');depth.addColorStop(.8,'#10242a');depth.addColorStop(1,'#050e14')
+    disk(0,0,b*.97,depth)
+    g.rotate(turn*.94-.67)
+    for(const k of [.97,.91,.733,.69,.51,.31])hoop(k*b,Math.max(.45,b*.006),gold)
+    for(let j=0;j<120;j++){
+      const a=j*tau/120,inner=j%5?.916:.845
+      line(b*inner*cos(a),b*inner*sin(a),b*.97*cos(a),b*.97*sin(a),b*.008,gold)
+    }
+    g.font='500 '+(b*.115)+'px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f7d388'
+    for(const label of ['N','NE','E','SE','S','SW','W','NW']){
+      g.fillText(label,0,-.806*b);g.rotate(pi/4)
+    }
+    g.save();g.rotate(-turn*2.13)
+    g.globalAlpha=1-s(.595,.75,p)
+    for(let i=0;i<16;i++){
+      const len=(i%2?.35:i%4?.48:.674)*b
+      g.rotate(pi/8)
+      for(const sign of [-1,1]){
+        g.beginPath();g.moveTo(0,-len);g.lineTo(b*.082*sign,-b*.132);g.lineTo(0,0);g.closePath()
+        g.fillStyle=sign>0?'#9b642d':'#f4dfa3';g.fill()
+      }
+    }
+    g.restore()
+    g.save();g.rotate(-.96+turn*6.2+sin(turn*16)*.29)
+    g.globalAlpha=1-s(.6,.73,p)
+    for(const color of ['#bf331e','#fff2bf']){
+      g.beginPath();g.moveTo(0,-b*.72);g.lineTo(b*.08,0);g.lineTo(-b*.08,0);g.closePath()
+      g.fillStyle=color;g.fill();g.rotate(pi)
+    }
+    disk(0,0,b*.105,gold);disk(0,0,b*.048,'#502314')
+    g.restore();g.restore()
+    through(x,y,hole)
+    glow(x,y,b*.9,'255,202,103',.73*Math.exp(-(((p-.64)/.042)**2)))
+  }
+
+  // Paper-cut river set. Anchor the camera at the actual hollow of the hill.
+  function river(p,from,to){
+    const hill=art('../huiben/img/cut-elephant'),raft=art('../huiben/img/cut-raft')
+    const back=art('../huiben/img/bd-guilin')
+    if(!hill||!raft||!back)return
+    const rise=s(.10,.415,p),fly=s(.425,.97,p),sky=s(.135,.425,p)
+    const entry=s(.49,.84,p)
+    const w=Math.max(W*.95,H*.69)*Math.exp(fly*Math.log(7.5*D/Math.max(W*.95,H*.69)))
+    const x=W*(.64-.14*s(.25,.65,p)),y=H*(1.53-.94*rise-.09*fly)
+    const r=entry*D*.72
+    portal(from,to,entry,circlePath(r,x,y))
+    if(!rise||fly===1)return
+    const water=y+w*.077
+    g.save()
+    g.globalAlpha=sky
+    const skyColor=g.createLinearGradient(0,0,0,H)
+    skyColor.addColorStop(0,'#121e37');skyColor.addColorStop(.50,'#466084');skyColor.addColorStop(.78,'#e9bf9e')
+    g.fillStyle=skyColor;g.fillRect(0,0,W,H)
+    for(let i=0;i<85;i++){
+      const sx=(i*.618%1)*W,sy=(i*.341%1)*H*.52
+      disk(sx,sy,.4+Math.abs(sin(i*3.4+p*6)), '#ffedc8aa')
+    }
+    const far=Math.max(W*1.16,H*1.49)*(1+fly*.24)
+    const horizon=H*(.65+.3*(1-rise))
+    g.drawImage(back,W*.69-far*.61,horizon-far*.426,far,far*.426)
+    glow(W*.71,horizon-far*.34,H*.17,'255,220,165',.32)
+    const lake=g.createLinearGradient(0,water,0,water+H*.4)
+    lake.addColorStop(0,'#6f9884');lake.addColorStop(1,'#102f32')
+    g.fillStyle=lake;g.fillRect(0,water,W,Math.max(0,H-water))
+    for(let i=0;i<90;i++){
+      const u=water+(i*.647%1)*H*.42,v=W*((i*.331+p*.24)%1)
+      line(v,u,v+6+14*cos(i),u,1,'#f2cf8166')
+    }
+    g.restore()
+    // The paper cliff and boat occlude the boundary of the changing sky.
+    if(r>0){
+      // Feather the distant vista inside the natural stone arch.
+      g.save()
+      g.globalCompositeOperation='destination-out'
+      const dissolve=g.createRadialGradient(x,y,0,x,y,r)
+      dissolve.addColorStop(0,'#000')
+      dissolve.addColorStop(.25+.68*entry,'#000')
+      dissolve.addColorStop(1,'#0000')
+      disk(x,y,r,dissolve)
+      g.restore()
+    }
+    g.drawImage(hill,x-.645*w,y-.413*w,w,w*.564)
+    const boat=s(.195,.743,p)
+    const bw=Math.min(.65*W,.43*H)*(1+.85*boat)
+    const bx=mix(-bw,W+bw*.12,boat),by=water-bw*.34+H*.053+sin(p*33)*3
+    g.save()
+    g.translate(bx,by+bw*.92)
+    g.scale(1,-1)
+    g.globalAlpha=.25
+    g.drawImage(raft,0,0,bw,bw/2)
+    g.restore()
+    glow(bx+bw*.82,by+bw*.22,bw*.19,'255,165,63',.74)
+    g.save();g.translate(bx,by);g.rotate(.024*sin(p*31))
+    g.drawImage(raft,0,0,bw,bw/2);g.restore()
+    glow(x,y,D*.3,'255,232,170',.25*sin(pi*entry))
+  }
+
+  // A plum flower grows through the foreground ribbon. Its golden stamens
+  // open radially, exposing the lettering through the centre.
+  function blossom(p,from,to){
+    const silk=art('parallax/wipe-crimson-plum')
+    if(!silk)return
+    const t=s(.12,.91,p),rise=s(.11,.47,p),zoom=s(.385,.866,p)
+    const x=W*(.32+.18*rise),y=H*(1.46-.96*rise)
+    const open=s(.52,.942,p),gap=D*.71*open
+    portal(from,to,open,circlePath(gap))
+    if(!t||open===1)return
+    const size=Math.min(W,H)*.32+D*1.38*zoom*zoom
+    const w=Math.max(W*1.5,H*1.32)*(1+.85*zoom)
+    g.fillStyle='rgba(86,7,10,'+(.44*rise+.56*s(.39,.58,p))+')'
+    g.fillRect(0,0,W,H)
+    g.drawImage(silk,x-w*.32,y-w*.28,w,w*.5625)
+    g.save();g.translate(x,y);g.rotate(-.84+t*1.43)
+    for(let layer=0;layer<3;layer++){
+      const k=(1-layer*.218)*(.55+.45*s(.17+layer*.073,.48+layer*.055,p))
+      const r=size*k
+      g.rotate(.53+layer*(1-zoom)*.18)
+      for(let i=0;i<5;i++){
+        g.rotate(tau/5)
+        g.save();g.scale(.93+.07*sin(i*17+layer),.92+.08*cos(i*21+layer))
+        const c=g.createLinearGradient(0,0,0,-r)
+        c.addColorStop(0,'#5f0017');c.addColorStop(.6,layer===1?'#be1427':'#db2931')
+        c.addColorStop(.95,'#f3644c');c.addColorStop(1,'#ffb17d')
+        g.beginPath();g.moveTo(0,0)
+        g.bezierCurveTo(-r*.85,-r*.62,-r*.39,-r*1.15,0,-r*.942)
+        g.bezierCurveTo(r*.46,-r*1.16,r*.77,-r*.49,0,0)
+        g.fillStyle=c;g.fill();g.strokeStyle='#ffd3a355';g.lineWidth=.9;g.stroke()
+        for(let j=-4;j<=4;j++){
+          g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(j*r*.028,-r*.48,j*r*.08,-r*(.855-.008*j*j))
+          g.strokeStyle='#ffdfb526';g.stroke()
+        }
+        g.restore()
+      }
+    }
+    for(let j=0;j<42;j++){
+      g.rotate(tau/42)
+      const r=size*(.202+.043*sin(j*98))+gap
+      g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(-.07*r,-r*.7,0,-r)
+      g.strokeStyle='#ffe5a7c0';g.lineWidth=Math.max(1,size*.004);g.stroke()
+      disk(0,-r,size*.013,'#ffe69f')
+    }
+    g.restore()
+    if(gap>0){
+      // The aperture follows the five petals and straightens as it fills the screen.
+      g.save()
+      g.translate(x,y);g.rotate(t*.7)
+      g.globalCompositeOperation='destination-out'
+      g.beginPath()
+      for(let j=0;j<=120;j++){
+        const a=tau*j/120
+        const k=gap*(.82-.17*cos(5*a)*(1-open))
+        g.lineTo(k*cos(a),k*sin(a))
+      }
+      g.closePath();g.fillStyle='#000';g.fill()
+      g.restore()
+    }
+    g.globalAlpha=sin(pi*t)
+    scatter(t,85,true)
+  }
+
   function render(tr,p,from,to){
     begin()
     g.save()
     try{
       if(tr.type==='doors')hinges(p,from,to)
+      else if(tr.id==='xiaoji-kuaihuo')blossom(p,from,to)
+      else if(tr.id==='guyu-xunji')compass(p,from,to)
+      else if(tr.id==='yunyou-huiben')river(p,from,to)
       else if(tr.type==='page-turn')page(p,to)
       else if(tr.id==='zaobao-xiaoji')lens(p,from,to)
       else if(tr.id==='huiben-color')fan(p,from,to)
