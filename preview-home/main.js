@@ -168,7 +168,6 @@ const daluP2=new IntersectionObserver(es=>es.forEach(e=>$('dalu').classList.togg
 const count=(el,to,ms=1100)=>{if(RM){el.textContent=String(to).padStart(el.id==='kcount'?2:1,'0');return}const t0=performance.now();const f=t=>{const k=cl((t-t0)/ms);el.textContent=String(Math.round(to*io(k))).padStart(el.id==='kcount'?2:1,'0');if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
 // auto-advancing steppers that only run while their section is on screen; a manual pick holds for two beats
 function stepper(n,ms,set){let i=-1,t=0,hold=0;const tick=()=>{if(performance.now()>hold)set(i=(i+1)%n)};return{start(){if(!t&&!RM)t=setInterval(tick,ms)},stop(){clearInterval(t);t=0},go(k){hold=performance.now()+ms*1.6;set(i=((k%n)+n)%n)},get i(){return i}}}
-function swipe(el,cb){let s=null;el.addEventListener('touchstart',e=>{const t=e.touches[0];s=e.touches.length===1?{x:t.clientX,y:t.clientY}:null},{passive:true});el.addEventListener('touchend',e=>{if(!s)return;const t=e.changedTouches[0],dx=t.clientX-s.x,dy=t.clientY-s.y;s=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.3)cb(dx<0?1:-1)},{passive:true})}
 
 // 寻迹: five story skeletons
 const XI=Q('#xlist .xi'),XS=Q('#xbar .xs'),XF=Q('#xfeat .xf');
@@ -176,7 +175,7 @@ const XUN=stepper(5,4600,i=>{XI.forEach((x,k)=>x.classList.toggle('on',k===i));X
 onIn.xunji=()=>{count($('xnum'),30);XUN.go(0);XUN.start()};onVis.xunji=v=>v&&$('xunji').classList.contains('in')?XUN.start():XUN.stop();
 XI.forEach((x,i)=>x.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')XUN.go(i)}));
 XS.forEach((x,i)=>x.addEventListener('click',()=>XUN.go(i)));
-swipe($('xfeat'),d=>XUN.go(XUN.i+d));
+
 
 // 微言: four pages of a book
 const WS=Q('#weiyan .ws'),WD=Q('#wdots i');
@@ -185,7 +184,76 @@ const WEI=stepper(4,6500,i=>{WS.forEach((w,k)=>{w.style.zIndex=10-k;w.classList.
 onIn.weiyan=()=>{setTimeout(()=>{WEI.go(0);WEI.start()},350)};onVis.weiyan=v=>v&&WEI.i>=0?WEI.start():WEI.stop();
 WD.forEach((d,i)=>d.addEventListener('click',()=>WEI.go(i)));
 $('wbook').addEventListener('click',e=>{if(!e.target.closest('a'))WEI.go(WEI.i+1)});
-swipe($('wbook'),d=>WEI.go(WEI.i+d));
+// Capture only deliberate horizontal drags. The document owns vertical pans.
+function scrub(el,controller,render,finish){
+ let start,dx,drag,block
+ el.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button||e.target.closest('button,a'))return
+  start=e;drag=false;block=false;dx=0
+ })
+ el.addEventListener('pointermove',e=>{
+  if(!start||!e.isPrimary)return
+  dx=e.clientX-start.clientX
+  if(!drag){
+   if(Math.abs(e.clientY-start.clientY)>Math.abs(dx)+6){start=null;return}
+   if(Math.abs(dx)<8)return
+   el.setPointerCapture(e.pointerId)
+   drag=true;controller.stop()
+  }
+  if(!RM)render(cl(dx/Math.max(1,el.offsetWidth),-1,1))
+ })
+ function end(e){
+  if(!start||!e.isPrimary)return
+  if(drag){
+   block=true
+   const accept=e.type==='pointerup'&&(Math.abs(dx)>el.offsetWidth*.22||Math.abs(dx)>32&&Math.abs(dx)/(e.timeStamp-start.timeStamp)>.4)
+   finish(accept?(dx<0?1:-1):0)
+   controller.start()
+  }
+  drag=false;start=null
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,end)
+ el.addEventListener('pointerleave',e=>{if(!drag&&e.pointerType==='mouse')start=null})
+ el.addEventListener('click',e=>{if(block){block=false;e.preventDefault();e.stopImmediatePropagation()}},true)
+}
+const book=$('wbook')
+let turningPage
+scrub(book,WEI,f=>{
+ turningPage?.cancel()
+ const sheet=WS[Math.max(0,WEI.i)]
+ sheet.classList.add('bending')
+ sheet.style.transformOrigin=f<0?'0 50%':'100% 50%'
+ sheet.style.transform='rotateY('+(-f*138)+'deg)'
+ sheet.style.setProperty('--bend',Math.sin(Math.abs(f)*Math.PI)*.45)
+ const next=(Math.max(0,WEI.i)+(f<0?1:3))%4
+ WS.forEach((w,i)=>w.classList.toggle('underleaf',i===next))
+},d=>{
+ const sheet=book.querySelector('.bending')
+ if(!sheet){WEI.go(Math.max(0,WEI.i)+d);return}
+ const end=d?'rotateY('+(d*165)+'deg)':'rotateY(0deg)'
+ const anim=turningPage=sheet.animate([{transform:sheet.style.transform},{transform:end}],{duration:320,easing:'ease-out'})
+ anim.onfinish=()=>{
+  if(turningPage!==anim)return
+  book.classList.add('manual')
+  sheet.style.transform=sheet.style.transformOrigin=''
+  sheet.classList.remove('bending')
+  WS.forEach(w=>w.classList.remove('underleaf'))
+  WEI.go(Math.max(0,WEI.i)+d)
+  void book.offsetWidth
+  book.classList.remove('manual')
+ }
+})
+const feature=$('xfeat')
+scrub(feature,XUN,f=>{
+ feature.style.translate=f*46+'% 0'
+ feature.style.rotate=f*9+'deg'
+},d=>{
+ const before={translate:feature.style.translate||'0 0',rotate:feature.style.rotate||'0deg'}
+ feature.style.translate=feature.style.rotate=''
+ XUN.go(Math.max(XUN.i,0)+d)
+ if(!RM)feature.animate([d?{translate:(-d*30)+'% 0',rotate:(-d*6)+'deg',opacity:.3}:before,{translate:'0 0',rotate:'0deg',opacity:1}],{duration:440,easing:'cubic-bezier(.15,.8,.2,1)'})
+})
+
 
 // Skill: seven processes
 const KR=Q('#klist .kr');
@@ -277,7 +345,7 @@ function hudTick(){hudRaf=0;const y=scrollY,p=cl(y/maxY);if(!SDA)PG.style.transf
 addEventListener('scroll',()=>{if(!hudRaf)hudRaf=requestAnimationFrame(hudTick)},{passive:true});
 TT.addEventListener('click',()=>{window.__stopEmbFling&&window.__stopEmbFling();window.__smoothTo(0)});
 {const bar=Q('#HUD .bar')[0];let dn=false;const go=(e,instant)=>{const r=bar.getBoundingClientRect();window.__smoothTo(cl((e.clientX-r.left)/r.width)*maxY,instant)};
- bar.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;dn=true;bar.setPointerCapture(e.pointerId);go(e)});
+ bar.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;dn=true;bar.setPointerCapture(e.pointerId);go(e)});
  bar.addEventListener('pointermove',e=>{if(dn)go(e,true)});bar.addEventListener('pointerup',()=>dn=false);bar.addEventListener('pointercancel',()=>dn=false)}
 
 // ---------- desktop cursor + magnetic buttons (event-driven; idle costs nothing) ----------
