@@ -146,3 +146,8 @@ html:has(#realm[open]){overflow:hidden}
 @media(max-width:700px){.realm-bottom{align-items:start;flex-direction:column;gap:14px}.realm-bottom p{font-size:13px;min-height:3.6em}.realm-bottom nav{align-self:center}.realm-zoom{right:3%}}
 @media(prefers-reduced-motion:no-preference){.realm-world i,.realm-launch i{animation:glimmer 2s ease-in-out infinite alternate}@keyframes glimmer{to{filter:brightness(1.5) drop-shadow(0 0 10px #ffda80)}}}
 #xfeat .xf,#xfeat .xf *{touch-action:pan-y pinch-zoom}
+/* Reading transitions need less scroll distance than the camera or fan. */
+@media(prefers-reduced-motion:no-preference){
+ #px-r-4{height:40vh}
+ #px-r-9,#px-r-10{height:22vh}
+}
