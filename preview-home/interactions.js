@@ -422,13 +422,13 @@ function draw(){const c=$('mcontent');c.className=kind;
 $('mclose').onclick=close;Q('.mbg',m)[0].onclick=close;
 const nlen=()=>kind==='book'?6:kind==='note'?8:2;$('mprev').onclick=()=>{idx=(idx-1+nlen())%nlen();draw()};$('mnext').onclick=()=>{idx=(idx+1)%nlen();draw()};
 addEventListener('keydown',e=>{if(!m.classList.contains('on'))return;if(e.key==='Escape')close();if(e.key==='ArrowLeft'&&(kind==='book'||kind==='note'))$('mprev').click();if(e.key==='ArrowRight'&&(kind==='book'||kind==='note'))$('mnext').click();if(e.key==='Tab'){const fs=Q('button,a[href]',m).filter(x=>x.offsetParent);const i=fs.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();fs.at(-1).focus()}else if(!e.shiftKey&&i===fs.length-1){e.preventDefault();fs[0].focus()}}});
-function clickify(els,cb){els.forEach((e,i)=>{e.tabIndex=0;e.setAttribute('role','button');e.addEventListener('click',ev=>{if(ev.target.closest('a,button')&&ev.target.closest('a,button')!==e)return;cb(i)});e.addEventListener('keydown',v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();cb(i)}})})}
+function clickify(els,cb){els.forEach((e,i)=>{e.tabIndex=0;e.setAttribute('role','button');e.addEventListener('click',ev=>{if(ev.target.closest('a,button')&&ev.target.closest('a,button')!==e)return;cb(i)});e.addEventListener('keydown',v=>{if(v.target===e&&(v.key==='Enter'||v.key===' ')){v.preventDefault();cb(i)}})})}
 clickify(Q('#shelf .bk'),i=>show('book',i));
 clickify(Q('.stk'),i=>show('sticker',i));
 clickify(Q('#xlist .xi'),i=>show('xunji',i));
 clickify(Q('#xfeat .xf'),i=>show('xunji',i));
 clickify(Q('#klist .kr'),i=>show('skill',i));
-clickify(Q('#cards .card'),i=>{if(window.__xjDragged)return;show('note',i)});
+clickify(Q('#cards .card'),i=>{if(window.__xjDragged)return;window.readDmNote(i)});
 
 // Atlas thumbnails slider
 window.__atlasIndex=3;const MAPSRC=MAPS.map((p,i)=>i===3?(innerWidth<innerHeight?'img/map-guilin-m.webp':'img/map-guilin.webp'):p[2]);
