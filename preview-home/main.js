@@ -203,6 +203,7 @@ function scrub(el,controller,render,finish){
   if(!RM)render(cl(dx/Math.max(1,el.offsetWidth),-1,1))
  })
  function end(e){
+  if(e.type==='lostpointercapture'&&e.target!==el)return
   if(!start||!e.isPrimary)return
   if(drag){
    block=true
