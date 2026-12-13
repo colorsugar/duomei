@@ -73,12 +73,14 @@
     origin=e;scene.setPointerCapture(e.pointerId)
   }
   scene.addEventListener('pointermove',e=>{
+    if(e.type==='lostpointercapture'&&e.target!==scene)return
     if(!origin||!e.isPrimary)return
     const dx=e.clientX-origin.clientX
     if(!dir&&Math.abs(e.clientY-origin.clientY)>Math.abs(dx)+5){origin=null;return}
     if(Math.abs(dx)>6||dir)reveal(dx<0?1:-1,clamp(Math.abs(dx)/innerWidth))
   })
   scene.onpointerup=scene.onpointercancel=scene.onlostpointercapture=e=>{
+    if(e.type==='lostpointercapture'&&e.target!==scene)return
     if(!origin||!e.isPrimary)return
     const dist=Math.abs(e.clientX-origin.clientX)
     if(dir)finish(e.type==='pointerup'&&(progress>.29||dist>34&&dist/(e.timeStamp-origin.timeStamp)>.32))
@@ -173,6 +175,7 @@
   })
   rail.addEventListener('pointermove',scan)
   function finishReel(e){
+    if(e.type==='lostpointercapture'&&e.target!==rail)return
     if(e.pointerId!==scrubbing)return
     if(e.type==='pointerup'&&choice>=0)jump(choice)
     scrubbing=null;choice=-1;reel.hidden=true
