@@ -160,6 +160,13 @@
       ]
     },
     {
+      "source": "/realm/index.html",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'" }
+      ]
+    },
+    {
       "source": "/carousel.html",
       "headers": [
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
