@@ -13,44 +13,110 @@
     <div class="land-tools"><strong aria-live="polite"></strong>
     <button aria-label="上一景">←</button><button aria-label="下一景">→</button></div>`)
   const label = $('.land-tools strong')
-  let current = 0, ticket = 0
-  function caption() {
-    label.innerHTML = '<small>0'+(current+1)+' / 03</small>'+views[current][0]
+  let current=0,busy=false,dir=0,preview,origin,progress=0
+  const clamp=x=>Math.min(1,Math.max(0,x))
+  const slides=views.map((v,i)=>{
+    const im=new Image()
+    im.alt=''
+    im.src='img/'+(i===1&&innerWidth<innerHeight?'gl2-bg-m':v[1])+'.webp'
+    return im
+  })
+  function caption(){
+    label.innerHTML='<small>0'+(current+1)+' / 03</small>'+views[current][0]
   }
   caption()
-  async function change(dir) {
-    const id = ++ticket, next = (current + dir + views.length) % views.length
-    const im = new Image()
-    im.alt = ''
-    const src = next===1 && innerWidth<innerHeight ? 'gl2-bg-m' : views[next][1]
-    im.src = 'img/'+src+'.webp'
-    try { await im.decode() } catch { if(id===ticket) label.textContent='未能载入，请重试'; return }
-    if(id!==ticket)return
-    current = next
-    $('#ov').classList.toggle('night',current===1)
-    caption()
-    frame.append(im)
-    if(!reduced.matches) {
-      const edge = dir>0?'100%':'0%'
-      await im.animate([{clipPath:'circle(0% at '+edge+' 58%)',transform:'scale(1.09)'},
-        {clipPath:'circle(155% at '+edge+' 58%)',transform:'scale(1)'}],
-        {duration:1050,easing:'cubic-bezier(.3,.05,.16,1)'}).finished
+  function reveal(d,p){
+    const n=(current+3+d)%3
+    if(d!==dir){
+      preview?.remove()
+      dir=d
+      preview=slides[n]
+      frame.append(preview)
     }
-    if(ticket===id)frame.replaceChildren(im)
+    progress=p
+    const edge=(d>0?1-p:p)*100
+    const tilt=5*Math.sin(p*Math.PI)
+    const side=d>0?100:0
+    preview.style.clipPath='polygon('+side+'% 0,'+(edge+tilt)+'% 0,'+(edge-tilt)+'% 100%,'+side+'% 100%)'
+    preview.style.transform='scale('+(1+.14*(1-p))+')'
+    const night=current===1?1-p:n===1?p:0
+    $('#ov').style.setProperty('--moon',night)
+    $('#ov').classList.toggle('night',night>.5)
+    $('#ovwm').style.transform='translateX('+(-d*tilt*5)+'px)'
+  }
+  async function finish(commit){
+    if(!dir||busy)return
+    busy=true
+    try{await preview.decode()}catch{commit=false}
+    const from=progress,target=commit?1:0,t0=performance.now()
+    function step(t){
+      const u=reduced.matches?1:clamp((t-t0)/(240+540*Math.abs(from-target)))
+      reveal(dir,from+(target-from)*(1-(1-u)**3))
+      if(u<1)return requestAnimationFrame(step)
+      preview.removeAttribute('style')
+      if(commit){
+        current=(current+dir+3)%3
+        frame.replaceChildren(preview)
+        caption()
+      }else preview.remove()
+      preview=null;dir=0;busy=false
+    }
+    requestAnimationFrame(step)
+  }
+  function change(d){
+    if(!busy&&!dir&&!origin){reveal(d,0);finish(true)}
   }
   $('.land-tools button').onclick=()=>change(-1)
   $('.land-tools button:last-child').onclick=()=>change(1)
-  let touch
-  scene.addEventListener('touchstart',e=>{
-    touch=e.touches.length===1 && !e.target.closest('button,a') ? e.touches[0] : null
-  },{passive:true})
-  scene.addEventListener('touchend',e=>{
-    if(!touch)return
-    const end=e.changedTouches[0], dx=end.clientX-touch.clientX
-    if(Math.abs(dx)>Math.max(50,1.7*Math.abs(end.clientY-touch.clientY))) change(dx<0?1:-1)
-    touch=null
-  },{passive:true})
-
+  scene.onpointerdown=e=>{
+    if(!e.isPrimary||e.button||busy||e.target.closest('button,a,nav'))return
+    origin=e;scene.setPointerCapture(e.pointerId)
+  }
+  scene.addEventListener('pointermove',e=>{
+    if(!origin||!e.isPrimary)return
+    const dx=e.clientX-origin.clientX
+    if(!dir&&Math.abs(e.clientY-origin.clientY)>Math.abs(dx)+5){origin=null;return}
+    if(Math.abs(dx)>6||dir)reveal(dx<0?1:-1,clamp(Math.abs(dx)/innerWidth))
+  })
+  scene.onpointerup=scene.onpointercancel=scene.onlostpointercapture=e=>{
+    if(!origin||!e.isPrimary)return
+    const dist=Math.abs(e.clientX-origin.clientX)
+    if(dir)finish(e.type==='pointerup'&&(progress>.29||dist>34&&dist/(e.timeStamp-origin.timeStamp)>.32))
+    else if(e.type==='pointerup'&&!reduced.matches){
+      wind=80
+      const box=scene.getBoundingClientRect()
+      for(let j=0;j<3;j++){
+        const ring=document.createElement('i')
+        ring.className='ripple'
+        ring.style.left=(e.clientX-box.left)+'px'
+        ring.style.top=(e.clientY-box.top)+'px'
+        scene.append(ring)
+        ring.animate([{transform:'translate(-50%,-50%) scale(.04)',opacity:1},{transform:'translate(-50%,-50%) scale(1)',opacity:0}],{duration:1360,delay:j*170,fill:'both',easing:'ease-out'}).finished.then(()=>ring.remove())
+      }
+    }
+    origin=null
+  }
+  const lake=document.createElement('canvas')
+  lake.className='lake'
+  function reflect(t){
+    const im=slides[1]
+    if(current!==1||dir||!im.naturalWidth){lake.remove();return}
+    const w=frame.clientWidth,h=frame.clientHeight
+    const k=Math.max(w/im.naturalWidth,h/im.naturalHeight)
+    const ox=(w-im.naturalWidth*k)*.68,oy=(h-im.naturalHeight*k)/2
+    const top=Math.max(0,oy+im.naturalHeight*k*.695)
+    if(top>=h){lake.remove();return}
+    if(!lake.isConnected)frame.append(lake)
+    lake.style.top=top+'px'
+    lake.style.height=h-top+'px'
+    const width=Math.min(900,w),height=Math.ceil((h-top)*width/w)
+    if(lake.width!==width||lake.height!==height){lake.width=width;lake.height=height}
+    const paint=lake.getContext('2d'),u=w/width/k
+    for(let y=0;y<height;y+=2){
+      const shift=(Math.sin(y*.28+t*.0026)+Math.cos(y*.139-t*.0017)*1.5)*(1+y/height*2)
+      paint.drawImage(im,-ox/k+shift,(top-oy)/k+y*u,width*u,2*u,0,y,width,2)
+    }
+  }
   const chapters = [
     ['Morning','zb','大阪与堺，和今天的世界'],
     ['Notes','note0','沿着旅途，重读那一天'],
@@ -151,6 +217,7 @@
     if(t-last<32)return
     const dt=Math.min(.07,(t-last)/1000), w=air.width,h=air.height
     last=t
+    reflect(t)
     wind*=.93
     ctx.clearRect(0,0,w,h)
     for(const p of motes){
@@ -167,6 +234,7 @@
   }
   function sync(){
     cancelAnimationFrame(raf)
+    lake.remove()
     if(visible&&!document.hidden&&!reduced.matches)raf=requestAnimationFrame(draw)
     else ctx.clearRect(0,0,air.width,air.height)
   }
