@@ -201,26 +201,37 @@ const MAP=[{v:'D',g:'故语'},{v:'A',g:'大陆'},{v:'E',g:'云游'}].filter(m=>{
 const EMB=/emb=1/.test(location.search);if(EMB){document.documentElement.classList.add('emb');
  // vertical pans forward to the homepage (iframe can't scroll); horizontal stays with .st drivers
  addEventListener('wheel',e=>{if(ov.classList.contains('on'))return;if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.preventDefault();try{parent.__stopEmbFling&&parent.__stopEmbFling();parent.__wheelBy?parent.__wheelBy(e.deltaY):parent.scrollBy(0,e.deltaY)}catch(_){}},{passive:false});
+ // clientY is local to this iframe. Scrolling its parent moves that
+ // origin under the finger; measure both drag and release in screen CSS px.
  let vt=null,axis=null,samples=[];
+ const clearPan=()=>{vt=null;axis=null;samples=[]};
+ const acceptsPan=()=>{
+  try{return !!window.frameElement&&!ov.classList.contains('on')&&!parent.document.querySelector('dialog[open]')}
+  catch{return false}
+ };
+ const screenYOf=t=>vt.screen?t.screenY:t.clientY+window.frameElement.getBoundingClientRect().top;
  addEventListener('touchstart',e=>{
-  try{parent.__stopEmbFling&&parent.__stopEmbFling()}catch(_){}
-  if(ov.classList.contains('on')||e.touches.length!==1){vt=null;axis=null;samples=[];return}
-  const t=e.touches[0],ts=performance.now();
-  vt={x:t.clientX,y:t.clientY,lx:t.clientX,ly:t.clientY};axis=null;samples=[{y:t.clientY,t:ts}];
+  clearPan();
+  if(e.touches.length!==1||!acceptsPan())return;
+  parent.__stopEmbFling?.();
+  const t=e.touches[0];
+  vt={x:t.clientX,top:parent.scrollY,screen:Number.isFinite(t.screenY)&&t.screenY!==0};
+  vt.y=screenYOf(t);samples.push({y:vt.y,t:performance.now()});
  },{passive:true});
  addEventListener('touchmove',e=>{
-  if(!vt||e.touches.length!==1||ov.classList.contains('on'))return;
-  const t=e.touches[0],ts=performance.now();
-  const dx=t.clientX-vt.x,dy=t.clientY-vt.y;
+  if(!vt)return;
+  if(e.touches.length!==1||!acceptsPan())return clearPan();
+  const t=e.touches[0],ts=performance.now(),y=screenYOf(t);
+  if(!Number.isFinite(y))return clearPan();
+  const dx=t.clientX-vt.x,dy=y-vt.y;
   if(!axis&&Math.hypot(dx,dy)>7)axis=Math.abs(dx)>=Math.abs(dy)*0.95?'x':'y';
   if(axis!=='y')return;
   if(e.cancelable)e.preventDefault();
-  const stepDy=t.clientY-vt.ly;vt.lx=t.clientX;vt.ly=t.clientY;
-  samples.push({y:t.clientY,t:ts});while(samples.length>8&&ts-samples[0].t>110)samples.shift();
-  if(stepDy!==0){try{parent.scrollBy(0,-stepDy)}catch(_){}}
+  samples.push({y,t:ts});while(samples.length>8&&ts-samples[0].t>110)samples.shift();
+  parent.scrollTo(parent.scrollX,vt.top-dy);
  },{passive:false});
  const finishV=()=>{
-  if(vt&&axis==='y'&&samples.length>=2){
+  if(vt&&axis==='y'&&samples.length>=2&&acceptsPan()&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const nowT=performance.now(),lastS=samples[samples.length-1];
    if(nowT-lastS.t<90){
     let firstS=samples[0];
@@ -232,10 +243,10 @@ const EMB=/emb=1/.test(location.search);if(EMB){document.documentElement.classLi
     }
    }
   }
-  vt=null;axis=null;samples=[];
+  clearPan();
  };
  addEventListener('touchend',finishV,{passive:true});
- addEventListener('touchcancel',()=>{vt=null;axis=null;samples=[]},{passive:true});
+ addEventListener('touchcancel',clearPan,{passive:true});
 }
 (async()=>{
  const ALLD=await (await fetch('car-data.json')).json();
