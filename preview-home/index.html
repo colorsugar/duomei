@@ -656,6 +656,9 @@ a,button,.mag{-webkit-tap-highlight-color:transparent}
 #UI>*{pointer-events:auto}
 #UI.is-hidden:not(.is-menu-open){transform:translate3d(0,calc(-100% - 18px),0);opacity:0}
 #UI.is-hidden:not(.is-menu-open)>*{pointer-events:none!important}
+.dm-map-shortcut{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0 10px 0 auto;padding:0 15px;min-height:44px;border-radius:999px;color:#fffdf6;background:#933c2d;border:1px solid #ffffff55;box-shadow:0 3px 12px #2c20151c;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.dm-map-shortcut:hover,.dm-map-shortcut:focus-visible{background:#732719}
+@media(max-width:350px){.dm-map-shortcut{padding:0 9px;margin-right:6px;gap:4px}.dm-head-left{gap:6px}}
 .dm-head-left{display:inline-flex;align-items:center;gap:12px}
 .dm-brand{display:inline-flex;flex-direction:column;text-decoration:none;color:inherit;line-height:1.05;cursor:pointer;padding:2px 0}
 .dm-brand strong{font-family:FrB,Georgia,"Times New Roman",serif;font-size:18px;font-weight:600;letter-spacing:.05em}
@@ -1400,6 +1403,7 @@ html.mv #huiben.px-settled #hbpost .cover{animation:none!important}
   <a class="dm-brand" id="dm-brand" href="#top" aria-label="回到首页顶部"><strong>DUOMEI</strong><span>多美</span></a>
   <div id="dm-music" class="dm-music-wrap"><button type="button" id="dm-orb" aria-label="展开多美原创音乐" aria-expanded="false"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="orb-disk" cx="20" cy="20" r="18.2"/><circle class="orb-ring" cx="20" cy="20" r="13.4"/><path class="orb-ink" d="M11.8 23.2c2.6-7.4 7.6-9.8 12.2-6.2 2.2 1.7 3.1 4.6 1.2 6.8-2.6 3-7.4 2.2-9.8-.6"/><circle class="orb-dot" cx="25.2" cy="13.6" r="2.15"/></svg></button></div>
  </div>
+ <a class="dm-map-shortcut" href="/lingchuan-walk/"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>桂林地图</a>
  <button type="button" id="dm-menu-btn" aria-label="打开导航" aria-expanded="false"><span></span><span></span><span></span></button>
  <nav id="dm-menu" aria-label="主导航">
   <a href="#top" data-sec="hero">首页</a>
